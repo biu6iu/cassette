@@ -18,8 +18,10 @@ The computation graph design builds a directed acyclic graph (DAG) where the nod
 
 The tape design, also known as a Wengert list, sequentially builds a list of the intermediate components and during the reverse mode, we simply traverse the list in reverse to compute the adjoints. Autodiff engines like TensorFlow's gradientTape implement this design. 
 
+Modern autodiff engines like JAX use a hybrid approach to maximise the benefits of both designs, with several extensions. An extension is the ability to record and reuse the resulting data structure as many algorithms evaluate the same function many times but with different parameter values. We will explore optimisation further in this project.
+
 ## Research question
-How do the recording design and reuse of the recording affect, separately and together, the time and memory needed to compute the gradient of a statistical model's log-posterior, and how does that effect change with model size?
+When the gradient of a statistical model's log-posterior is computed many times, does the time saved by reusing the recording depend on whether the computation is represented as a graph or as a tape?
 
 ## Hypotheses
 First we define the metric we use as the speed-up of design B over design A, calculated using the ratio of median times: 
@@ -28,11 +30,9 @@ so $S > 1$ means design B is faster.
 
 | | Hypothesis | 
 | --- | --- |
-|H1 (representation)| The tape is faster than the graph of objects, both when rebuilt on every call and when reused: S(tape/graph) > 1 in both settings.| 
-| H2 (reuse) | Reusing a recording is faster than rebuilding it, for both representations: S(reuse/rebuild) > 1 for the graph and for the tape. |
-| H3 (interaction) | Reuse saves more time for the graph than for the tape, because recording a graph (one heap allocation per node) costs more than recording a tape. |
-| H4 (size) | When the model is written with vector operations, the speedups shrink as model size grows, because arithmetic grows with size while the number of recorded operations does not. | 
-| H5 (control) | When the same model is written with scalar operations only, the speedups stay roughly constant across sizes, because the number of recorded operations grows in step with the arithmetic. |
+| H1 (reuse)| Reusing a recording is faster than rebuilding it, for both representations: S(reuse/rebuild) > 1 for the graph and for the tape.| 
+| H2 (interaction) | Reuse saves more time for the graph than for the tape, because recording a graph (one heap allocation per node) costs more than recording a tape. |
+| H3 (layout) | Even when both representations are reused, the tape is faster than the graph: S(tape/graph) > 1 with no recording in either. |
 
 ## Results
 
