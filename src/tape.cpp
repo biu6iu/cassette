@@ -30,6 +30,20 @@ Var operator+(const Var& a, const Var& b) {
     return record_scalar(*a.tape, ADD, a.index, b.index, value(a) + value(b));
 }
 
+Var operator-(const Var& a, const Var& b) {
+    assert(a.tape == b.tape);
+    return record_scalar(*a.tape, SUB, a.index, b.index, value(a) - value(b));
+}
+
+Var operator*(const Var& a, const Var& b) {
+    assert(a.tape == b.tape);
+    return record_scalar(*a.tape, MUL, a.index, b.index, value(a) * value(b));
+}
+
+Var operator-(const Var& a) {
+    return record_scalar(*a.tape, NEG, a.index, -1, -value(a));
+}
+
 void backward(const Var& output) {
     Tape& tape = *output.tape;
     // clear gradients from any earlier backward pass, since the rules below add to them
@@ -46,6 +60,21 @@ void backward(const Var& output) {
             case ADD:
                 tape.grads[tape.records[r.a].offset] += g;
                 tape.grads[tape.records[r.b].offset] += g;
+                break;
+            case SUB:
+                tape.grads[tape.records[r.a].offset] += g;
+                tape.grads[tape.records[r.b].offset] -= g;
+                break;
+            case MUL: {
+                int a_offset = tape.records[r.a].offset;
+                int b_offset = tape.records[r.b].offset;
+                // each input's local derivative is the other input's value
+                tape.grads[a_offset] += tape.values[b_offset] * g;
+                tape.grads[b_offset] += tape.values[a_offset] * g;
+                break;
+            }
+            case NEG:
+                tape.grads[tape.records[r.a].offset] -= g;
                 break;
         }
     }
