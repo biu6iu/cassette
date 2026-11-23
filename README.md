@@ -41,57 +41,39 @@ where
 $$\pi_i = P(Y_i = 1| X_i).$$
 
 The key difference is that each binary observation follows a Bernoulli distribution, $Y_i \sim \text{Bernoulli}(\pi_i)$. The probability $\pi_i$ is linked to the predictors through a linear predictor
-$$
-\eta_i = X_i^\top \beta, \qquad \text{logit}(\pi_i) = \eta_i,
-$$
+$$\eta_i = X_i^\top \beta, \qquad \text{logit}(\pi_i) = \eta_i,$$
 where $\beta \in \mathbb{R}^d$ is the vector of coefficients. Inverting the logit gives the logistic function,
-$$
-\pi_i = \sigma(\eta_i) = \frac{1}{1 + e^{-\eta_i}}.
-$$
+$$\pi_i = \sigma(\eta_i) = \frac{1}{1 + e^{-\eta_i}}.$$
 
 ### Log posterior
 
 Since $Y_i \sim \text{Bernoulli}(\pi_i)$, the mass function is $p(y_i \mid \beta) = \pi_i^{y_i}(1-\pi_i)^{1-y_i}$. Assuming the observations are conditionally independent given $\beta$, the log-likelihood is
-$$
-\log p(y \mid X, \beta) = \sum_{i=1}^{n} \Big[ y_i \eta_i - \log\big(1 + e^{\eta_i}\big) \Big].
-$$
+$$\log p(y \mid X, \beta) = \sum_{i=1}^{n} \Big[ y_i \eta_i - \log\big(1 + e^{\eta_i}\big) \Big].$$
 The Bayesian formulation places a prior on the coefficients. We use an independent normal prior,
-$$
-\beta \sim \mathcal{N}(0, \tau^2 I_d),
-$$
+$$\beta \sim \mathcal{N}(0, \tau^2 I_d),$$
 where $\tau^2$ controls the strength of regularisation. By Bayes' theorem, 
 $$p(\beta \mid X, y) \propto p(y \mid X, \beta)\, p(\beta),$$
 so the log posterior, up to an additive constant that does not depend on $\beta$, is
-$$
-\log p(\beta \mid X, y) = \sum_{i=1}^{n} \Big[ y_i \eta_i - \log\big(1 + e^{\eta_i}\big) \Big] - \frac{\|\beta\|^2}{2\tau^2}.
-$$
+$$\log p(\beta \mid X, y) = \sum_{i=1}^{n} \Big[ y_i \eta_i - \log\big(1 + e^{\eta_i}\big) \Big] - \frac{\|\beta\|^2}{2\tau^2}.$$
 
 ### Gradient
 
 The gradient of the log posterior has the closed form
-$$
-\nabla_\beta \log p(\beta \mid X, y) = X^\top \big(y - \sigma(X\beta)\big) - \frac{\beta}{\tau^2}.
-$$
+$$\nabla_\beta \log p(\beta \mid X, y) = X^\top \big(y - \sigma(X\beta)\big) - \frac{\beta}{\tau^2}.$$
 This is the key property for our purposes. The gradient computed by the reverse-mode automatic differentiation engine, applied to the log posterior above, can be compared against this exact expression, which gives a direct measure of correctness.
 
 ### Numerical stability
 
 Evaluating $\log(1 + e^{\eta})$ naively overflows for large $\eta$. We instead use the algebraically equivalent form
-$$
-\log\big(1 + e^{\eta}\big) = \max(\eta, 0) + \text{log1p}\big(e^{-|\eta|}\big),
-$$
+$$\log\big(1 + e^{\eta}\big) = \max(\eta, 0) + \text{log1p}\big(e^{-|\eta|}\big),$$
 in which the exponent is never positive. This matters for the project because the recorded computational graph must be built from stable elementary operations, so that any difference between the engine's gradient and the exact gradient reflects the recording strategy and not floating-point error. 
 
 ### Data-generating process
 
 The data are synthetic and generated from a fixed random seed, so every experiment is exactly reproducible. Synthetic data are used because the model is then fully specified: the generating mechanism is known, and the exact gradient can be computed in closed form at any point. The generating process is
 
-$$
-X_{ij} \overset{\text{iid}}{\sim} \mathcal{N}(0, 1), \qquad \beta^\ast \sim \mathcal{N}(0, \tau^2 I_d),
-$$
-$$
-\eta_i = X_i^\top \beta^\ast, \qquad \pi_i = \sigma(\eta_i), \qquad Y_i \mid X_i, \beta^\ast \sim \text{Bernoulli}(\pi_i), \qquad i = 1, \dots, n,
-$$
+$$X_{ij} \overset{\text{iid}}{\sim} \mathcal{N}(0, 1), \qquad \beta^\ast \sim \mathcal{N}(0, \tau^2 I_d),$$
+$$\eta_i = X_i^\top \beta^\ast, \qquad \pi_i = \sigma(\eta_i), \qquad Y_i \mid X_i, \beta^\ast \sim \text{Bernoulli}(\pi_i), \qquad i = 1, \dots, n,$$
 
 where $X_i \in \mathbb{R}^d$ is the $i$-th row of the design matrix $X \in \mathbb{R}^{n \times d}$ and $\beta^\ast$ is the true coefficient vector.
 
@@ -119,9 +101,7 @@ The following are **controlled**, meaning they are held constant across all cond
 #### Verification
 
 Every condition must pass three checks before it is timed. Define the relative error of a gradient $g$ against a reference $g_{\text{ref}}$ as
-$$
-\varepsilon(g, g_{\text{ref}}) = \frac{\lVert g - g_{\text{ref}} \rVert_\infty}{\lVert g_{\text{ref}} \rVert_\infty}.
-$$
+$$\varepsilon(g, g_{\text{ref}}) = \frac{\lVert g - g_{\text{ref}} \rVert_\infty}{\lVert g_{\text{ref}} \rVert_\infty}.$$
 
 1. **Closed form:** the engine's gradient has $\varepsilon < 10^{-10}$ against the closed-form gradient, in double precision.
 2. **Central finite differences:** the closed-form gradient has $\varepsilon < 10^{-6}$ against $\big[f(\beta + h e_j) - f(\beta - h e_j)\big]/(2h)$ with $h = 10^{-6}$, where $e_j$ is the $j$-th standard basis vector. This checks the closed-form code itself.
@@ -139,9 +119,7 @@ Each design is summarised by the median $\hat{M}$ of its $R = 30$ batch times, w
 
 - the speedup from reuse for each representation, $S_{\text{graph reuse}} = \hat{M}_{\text{graph}} / \hat{M}_{\text{graph reuse}}$ and $S_{\text{tape reuse}} = \hat{M}_{\text{tape}} / \hat{M}_{\text{tape reuse}}$ (H1)
 - the interaction ratio (H2),
-$$
-I = \frac{S_{\text{graph reuse}}}{S_{\text{tape reuse}}} = \frac{\hat{M}_{\text{graph}} \,/\, \hat{M}_{\text{graph reuse}}}{\hat{M}_{\text{tape}} \,/\, \hat{M}_{\text{tape reuse}}},
-$$
+$$I = \frac{S_{\text{graph reuse}}}{S_{\text{tape reuse}}} = \frac{\hat{M}_{\text{graph}} \,/\, \hat{M}_{\text{graph reuse}}}{\hat{M}_{\text{tape}} \,/\, \hat{M}_{\text{tape reuse}}},$$
 
 - the layout speedup with both representations reused, $S_{\text{tape/graph}} = \hat{M}_{\text{graph reuse}} / \hat{M}_{\text{tape reuse}}$ (H3).
 
