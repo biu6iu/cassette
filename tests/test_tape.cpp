@@ -10,6 +10,64 @@ double product(const Vector& x) {
     return x.data[0] * x.data[1];
 }
 
+// Each gate expression records itself on a given tape, so the tape gradient and the
+// finite differences run the same code. Inputs are created first, so input j is record j.
+Var product_rule(Tape& tape, const Vector& x) {
+    Var a = input(tape, x.data[0]);
+    Var b = input(tape, x.data[1]);
+    return (a + b) * (a - b);
+}
+
+Var chain_rule(Tape& tape, const Vector& x) {
+    Var a = input(tape, x.data[0]);
+    Var u = a * a;
+    return u * u;
+}
+
+Var branching(Tape& tape, const Vector& x) {
+    Var a = input(tape, x.data[0]);
+    Var b = input(tape, x.data[1]);
+    Var u = a * b;
+    return (u + a) * (u - b);
+}
+
+Var square_twice(Tape& tape, const Vector& x) {
+    Var a = input(tape, x.data[0]);
+    return a * a + a * a;
+}
+
+// central_difference needs a function of x alone, so each wrapper records on a fresh tape
+double product_rule_value(const Vector& x) {
+    Tape tape;
+    return value(product_rule(tape, x));
+}
+
+double chain_rule_value(const Vector& x) {
+    Tape tape;
+    return value(chain_rule(tape, x));
+}
+
+double branching_value(const Vector& x) {
+    Tape tape;
+    return value(branching(tape, x));
+}
+
+double square_twice_value(const Vector& x) {
+    Tape tape;
+    return value(square_twice(tape, x));
+}
+
+void check_against_finite_differences(const char* name, Var (*record)(Tape&, const Vector&),
+                                      double (*f)(const Vector&), const Vector& x) {
+    Tape tape;
+    Var output = record(tape, x);
+    backward(output);
+    for (int j = 0; j < static_cast<int>(x.data.size()); j++) {
+        double estimate = central_difference(f, x, j, 1e-6);
+        check_close(name, estimate, tape.grads[tape.records[j].offset], 1e-6);
+    }
+}
+
 int main() {
     // central_difference on plain C++ functions, before trusting it on the tape
     check_close("finite difference of x0^2 at 3 is 6", 6.0, central_difference(square_first, Vector{{3.0}}, 0, 1e-6), 1e-6);
@@ -94,6 +152,12 @@ int main() {
     backward(mixed);
     check_close("d(a * b - a)/da = b - 1", 4.0, grad(a), 0.0);
     check_close("d(a * b - a)/db = a", 2.0, grad(b), 0.0);
+
+    // Stage 2 gate: tape gradients against finite differences
+    check_against_finite_differences("gate: product rule (a + b)(a - b)", product_rule, product_rule_value, Vector{{1.5, -0.7}});
+    check_against_finite_differences("gate: chain rule (a^2)^2", chain_rule, chain_rule_value, Vector{{1.3}});
+    check_against_finite_differences("gate: branching (ab + a)(ab - b)", branching, branching_value, Vector{{1.5, -0.7}});
+    check_against_finite_differences("gate: a^2 + a^2 sums both paths", square_twice, square_twice_value, Vector{{1.3}});
 
     return failure_count() == 0 ? 0 : 1;
 }
