@@ -30,3 +30,6 @@ Var input(Tape& tape, double x);
 double value(const Var& v);
 
 Var operator+(const Var& a, const Var& b);
+
+void backward(const Var& output);
+double grad(const Var& v);

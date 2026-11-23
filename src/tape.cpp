@@ -1,5 +1,6 @@
 #include "tape.h"
 
+#include <algorithm>
 #include <cassert>
 
 // appends one scalar record, so every scalar operation grows the tape the same way
@@ -27,4 +28,31 @@ double value(const Var& v) {
 Var operator+(const Var& a, const Var& b) {
     assert(a.tape == b.tape);
     return record_scalar(*a.tape, ADD, a.index, b.index, value(a) + value(b));
+}
+
+void backward(const Var& output) {
+    Tape& tape = *output.tape;
+    // clear gradients from any earlier backward pass, since the rules below add to them
+    std::fill(tape.grads.begin(), tape.grads.end(), 0.0);
+    tape.grads[tape.records[output.index].offset] = 1.0;
+
+    // records after the output cannot affect it, so start at the output
+    for (int i = output.index; i >= 0; i--) {
+        const Record& r = tape.records[i];
+        double g = tape.grads[r.offset];
+        switch (r.op) {
+            case INPUT:
+                break;
+            case ADD:
+                tape.grads[tape.records[r.a].offset] += g;
+                tape.grads[tape.records[r.b].offset] += g;
+                break;
+        }
+    }
+}
+
+double grad(const Var& v) {
+    const Record& r = v.tape->records[v.index];
+    assert(r.size == 1);
+    return v.tape->grads[r.offset];
 }
