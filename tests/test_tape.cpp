@@ -56,5 +56,30 @@ int main() {
     backward(chained);
     check_close("a second backward gives the same gradient, not double", 2.0, grad(a), 0.0);
 
+    // operator*: forward value and gradients by hand, with a = 2 and b = 5
+    Var product = a * b;
+    check_close("a * b", 10.0, value(product), 0.0);
+    backward(product);
+    check_close("d(a * b)/da = b", 5.0, grad(a), 0.0);
+    check_close("d(a * b)/db = a", 2.0, grad(b), 0.0);
+
+    Var square = a * a;
+    backward(square);
+    check_close("d(a * a)/da = 2a, both paths summed", 4.0, grad(a), 0.0);
+
+    // binary operator-: the order of the inputs matters
+    Var difference = a - b;
+    check_close("a - b", -3.0, value(difference), 0.0);
+    backward(difference);
+    check_close("d(a - b)/da = 1", 1.0, grad(a), 0.0);
+    check_close("d(a - b)/db = -1", -1.0, grad(b), 0.0);
+
+    // both together: a * b - a
+    Var mixed = a * b - a;
+    check_close("a * b - a", 8.0, value(mixed), 0.0);
+    backward(mixed);
+    check_close("d(a * b - a)/da = b - 1", 4.0, grad(a), 0.0);
+    check_close("d(a * b - a)/db = a", 2.0, grad(b), 0.0);
+
     return failure_count() == 0 ? 0 : 1;
 }
