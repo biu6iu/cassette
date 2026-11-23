@@ -26,5 +26,12 @@ int main() {
     check_close("matvec row 0: 1*1 + 2*2 + 3*3", 14.0, Xv.data[0], 0.0);
     check_close("matvec row 1: 4*1 + 5*2 + 6*3", 32.0, Xv.data[1], 0.0);
 
+    Vector w{{1, 2}};
+    Vector Xtw = matvec_transpose(X, w);
+    check_close("matvec_transpose has X.cols elements", 3.0, Xtw.data.size(), 0.0);
+    check_close("matvec_transpose col 0: 1*1 + 4*2", 9.0, Xtw.data[0], 0.0);
+    check_close("matvec_transpose col 1: 2*1 + 5*2", 12.0, Xtw.data[1], 0.0);
+    check_close("matvec_transpose col 2: 3*1 + 6*2", 15.0, Xtw.data[2], 0.0);
+
     return failure_count() == 0 ? 0 : 1;
 }
