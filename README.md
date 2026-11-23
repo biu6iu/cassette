@@ -34,6 +34,118 @@ so $S > 1$ means design B is faster.
 | H2 (interaction) | Reuse saves more time for the graph than for the tape, because recording a graph (one heap allocation per node) costs more than recording a tape. |
 | H3 (layout) | Even when both representations are reused, the tape is faster than the graph: S(tape/graph) > 1 with no recording in either. |
 
+## Methodology
+For this project, we will be using the Bayesian logistic regression as our statistical model. The reason is because its gradient has a closed-form solution, so our answers can be checked directly. Like the standard logistic regression, the Bayesian logistic regression models the probability of a binary outcome using the logit function (Johnson et al., 2022, Chapter 13):
+$$\text{logit}(\pi_i) = \log{\frac{\pi_i}{1 - \pi_i}} $$
+where 
+$$\pi_i = P(Y_i = 1| X_i).$$
+
+The key difference is that each binary observation follows a Bernoulli distribution, $Y_i \sim \text{Bernoulli}(\pi_i)$. The probability $\pi_i$ is linked to the predictors through a linear predictor
+$$
+\eta_i = X_i^\top \beta, \qquad \text{logit}(\pi_i) = \eta_i,
+$$
+where $\beta \in \mathbb{R}^d$ is the vector of coefficients. Inverting the logit gives the logistic function,
+$$
+\pi_i = \sigma(\eta_i) = \frac{1}{1 + e^{-\eta_i}}.
+$$
+
+### Log posterior
+
+Since $Y_i \sim \text{Bernoulli}(\pi_i)$, the mass function is $p(y_i \mid \beta) = \pi_i^{y_i}(1-\pi_i)^{1-y_i}$. Assuming the observations are conditionally independent given $\beta$, the log-likelihood is
+$$
+\log p(y \mid X, \beta) = \sum_{i=1}^{n} \Big[ y_i \eta_i - \log\big(1 + e^{\eta_i}\big) \Big].
+$$
+The Bayesian formulation places a prior on the coefficients. We use an independent normal prior,
+$$
+\beta \sim \mathcal{N}(0, \tau^2 I_d),
+$$
+where $\tau^2$ controls the strength of regularisation. By Bayes' theorem, 
+$$p(\beta \mid X, y) \propto p(y \mid X, \beta)\, p(\beta),$$
+so the log posterior, up to an additive constant that does not depend on $\beta$, is
+$$
+\log p(\beta \mid X, y) = \sum_{i=1}^{n} \Big[ y_i \eta_i - \log\big(1 + e^{\eta_i}\big) \Big] - \frac{\|\beta\|^2}{2\tau^2}.
+$$
+
+### Gradient
+
+The gradient of the log posterior has the closed form
+$$
+\nabla_\beta \log p(\beta \mid X, y) = X^\top \big(y - \sigma(X\beta)\big) - \frac{\beta}{\tau^2}.
+$$
+This is the key property for our purposes. The gradient computed by the reverse-mode automatic differentiation engine, applied to the log posterior above, can be compared against this exact expression, which gives a direct measure of correctness.
+
+### Numerical stability
+
+Evaluating $\log(1 + e^{\eta})$ naively overflows for large $\eta$. We instead use the algebraically equivalent form
+$$
+\log\big(1 + e^{\eta}\big) = \max(\eta, 0) + \text{log1p}\big(e^{-|\eta|}\big),
+$$
+in which the exponent is never positive. This matters for the project because the recorded computational graph must be built from stable elementary operations, so that any difference between the engine's gradient and the exact gradient reflects the recording strategy and not floating-point error. 
+
+### Data-generating process
+
+The data are synthetic and generated from a fixed random seed, so every experiment is exactly reproducible. Synthetic data are used because the model is then fully specified: the generating mechanism is known, and the exact gradient can be computed in closed form at any point. The generating process is
+
+$$
+X_{ij} \overset{\text{iid}}{\sim} \mathcal{N}(0, 1), \qquad \beta^\ast \sim \mathcal{N}(0, \tau^2 I_d),
+$$
+$$
+\eta_i = X_i^\top \beta^\ast, \qquad \pi_i = \sigma(\eta_i), \qquad Y_i \mid X_i, \beta^\ast \sim \text{Bernoulli}(\pi_i), \qquad i = 1, \dots, n,
+$$
+
+where $X_i \in \mathbb{R}^d$ is the $i$-th row of the design matrix $X \in \mathbb{R}^{n \times d}$ and $\beta^\ast$ is the true coefficient vector.
+
+### Experimental design
+
+The experiment times one gradient computation under four conditions at a single, fixed model size, after verifying that every condition returns the correct gradient. Two factors are crossed in a $2 \times 2$ factorial design, giving the conditions graph, graph with reuse, tape, and tape with reuse. Crossing the factors is what allows the interaction (H2) to be estimated, since it compares the effect of reuse across the two representations.
+
+| Factor | Levels |
+|---|---|
+| Representation | Graph of objects; tape |
+| Reuse | Rebuilt on every call; recorded once and reused |
+
+Both representations use the same definition of reuse. The computation is recorded once at the start. On every later call, the new input values are written, every forward value is recomputed in the stored order, every gradient is set to zero and the backward pass is run. No value from a previous call is carried over, and the time per call excludes the one-off recording.
+
+#### Variables
+
+The **dependent variables** are the time per gradient evaluation (forward plus backward pass) in microseconds, the peak memory allocated by the engine during one evaluation in bytes (measured with a counting allocator), and the number of recorded operations (tape length or node count), which helps interpret the recording cost.
+
+The following are **controlled**, meaning they are held constant across all conditions:
+
+- **Model and data.** The model is written in the vector formulation ($X\beta$ recorded as one matrix-vector operation), with $n = 1000$ observations, $d = 32$ predictors and $\tau = 1$. This size is realistic for a regression model, and small enough that recording overhead should be a visible share of the cost. Conclusions therefore apply at this size only. The data are generated from a fixed seed and are identical in every condition.
+- **Evaluation point.** The gradient is evaluated at a fixed $\beta_0 \sim \mathcal{N}(0, \tau^2 I_d)$, drawn from a fixed seed independently of $\beta^\ast$, so that every condition computes the same exact gradient.
+- **Environment.** One machine, plugged in with other programs closed (CPU model and memory recorded), and one compiler version with fixed flags (for example `-O2`).
+
+#### Verification
+
+Every condition must pass three checks before it is timed. Define the relative error of a gradient $g$ against a reference $g_{\text{ref}}$ as
+$$
+\varepsilon(g, g_{\text{ref}}) = \frac{\lVert g - g_{\text{ref}} \rVert_\infty}{\lVert g_{\text{ref}} \rVert_\infty}.
+$$
+
+1. **Closed form:** the engine's gradient has $\varepsilon < 10^{-10}$ against the closed-form gradient, in double precision.
+2. **Central finite differences:** the closed-form gradient has $\varepsilon < 10^{-6}$ against $\big[f(\beta + h e_j) - f(\beta - h e_j)\big]/(2h)$ with $h = 10^{-6}$, where $e_j$ is the $j$-th standard basis vector. This checks the closed-form code itself.
+3. **Across conditions:** all four conditions agree to within $10^{-12}$.
+
+The benchmark script runs these checks first and refuses to produce timings if any fails.
+
+#### Measurement protocol
+
+For each condition, the first 10 evaluations are discarded as warm-up, since they include cache and memory start-up effects. Because a single evaluation can be shorter than the timer's resolution, $K$ consecutive evaluations are timed together and the total is divided by $K$, with $K$ chosen so that a batch lasts at least 10 ms. This gives $R = 30$ batch measurements per condition. The order of the conditions is shuffled in each repetition, so that slow drift (for example, the processor heating up) is not mistaken for a difference between designs. Time is measured with `std::chrono::steady_clock`, which is unaffected by adjustments to the system clock. Raw measurements are written to CSV files and never edited, and every table and figure is generated from them by a script.
+
+#### Statistical analysis
+
+Each design is summarised by the median $\hat{M}$ of its $R = 30$ batch times, which is robust to occasional slow outliers caused by other activity on the machine. Using the speed-up $S_{B/A}$ defined earlier, three quantities are estimated:
+
+- the speedup from reuse for each representation, $S_{\text{graph reuse}} = \hat{M}_{\text{graph}} / \hat{M}_{\text{graph reuse}}$ and $S_{\text{tape reuse}} = \hat{M}_{\text{tape}} / \hat{M}_{\text{tape reuse}}$ (H1)
+- the interaction ratio (H2),
+$$
+I = \frac{S_{\text{graph reuse}}}{S_{\text{tape reuse}}} = \frac{\hat{M}_{\text{graph}} \,/\, \hat{M}_{\text{graph reuse}}}{\hat{M}_{\text{tape}} \,/\, \hat{M}_{\text{tape reuse}}},
+$$
+
+- the layout speedup with both representations reused, $S_{\text{tape/graph}} = \hat{M}_{\text{graph reuse}} / \hat{M}_{\text{tape reuse}}$ (H3).
+
+A 95% confidence interval for each is obtained by the percentile bootstrap. The 30 measurements of each condition are resampled with replacement, the quantity is recomputed from the new medians (all four conditions are resampled together for $I$), and this is repeated 10,000 times, taking the 2.5th and 97.5th percentiles.
 ## Results
 
 
