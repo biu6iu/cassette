@@ -1,0 +1,21 @@
+#include "check.h"
+#include "linalg.h"
+
+int main() {
+    Matrix m = make_matrix(2, 3);
+    check_close("make_matrix has rows * cols elements", 6.0, m.data.size(), 0.0);
+    for (int i = 0; i < 2; i++) {
+        for (int j = 0; j < 3; j++) {
+            check_close("make_matrix fills with zeros", 0.0, at(m, i, j), 0.0);
+        }
+    }
+
+    at(m, 0, 1) = 5.0;
+    at(m, 1, 2) = 7.0;
+    const Matrix& read_only = m;
+    check_close("const at reads back a written element", 5.0, at(read_only, 0, 1), 0.0);
+    // (1, 2) is the last element of a 2 x 3 matrix in row-major order
+    check_close("row-major layout", 7.0, m.data[5], 0.0);
+
+    return failure_count() == 0 ? 0 : 1;
+}
