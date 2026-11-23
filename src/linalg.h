@@ -19,3 +19,7 @@ double at(const Matrix& m, int i, int j);
 
 Vector matvec(const Matrix& X, const Vector& v);
 Vector matvec_transpose(const Matrix& X, const Vector& v);
+
+Vector add(const Vector& a, const Vector& b);
+Vector subtract(const Vector& a, const Vector& b);
+Vector scale(double s, const Vector& a);
