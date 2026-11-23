@@ -29,3 +29,15 @@ Vector matvec(const Matrix& X, const Vector& v) {
     }
     return result;
 }
+
+Vector matvec_transpose(const Matrix& X, const Vector& v) {
+    assert(static_cast<int>(v.data.size()) == X.rows);
+    Vector result{std::vector<double>(X.cols, 0.0)};
+    // row by row rather than column by column, so X is read in memory order
+    for (int i = 0; i < X.rows; i++) {
+        for (int j = 0; j < X.cols; j++) {
+            result.data[j] += at(X, i, j) * v.data[i];
+        }
+    }
+    return result;
+}
