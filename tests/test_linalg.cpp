@@ -17,5 +17,14 @@ int main() {
     // (1, 2) is the last element of a 2 x 3 matrix in row-major order
     check_close("row-major layout", 7.0, m.data[5], 0.0);
 
+    Matrix X = make_matrix(2, 3);
+    X.data = {1, 2, 3,
+              4, 5, 6};
+    Vector v{{1, 2, 3}};
+    Vector Xv = matvec(X, v);
+    check_close("matvec has X.rows elements", 2.0, Xv.data.size(), 0.0);
+    check_close("matvec row 0: 1*1 + 2*2 + 3*3", 14.0, Xv.data[0], 0.0);
+    check_close("matvec row 1: 4*1 + 5*2 + 6*3", 32.0, Xv.data[1], 0.0);
+
     return failure_count() == 0 ? 0 : 1;
 }
