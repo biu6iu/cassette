@@ -4,10 +4,13 @@
 
 enum Op {
     INPUT,
+    ADD,
 };
 
 struct Record {
     Op op;
+    int a;       // input records, -1 if unused
+    int b;
     int offset;  // start of this record's slice of values and grads
     int size;
 };
@@ -25,3 +28,5 @@ struct Var {
 
 Var input(Tape& tape, double x);
 double value(const Var& v);
+
+Var operator+(const Var& a, const Var& b);
