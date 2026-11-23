@@ -34,5 +34,27 @@ int main() {
     check_close("x + x uses the same input twice", 6.0, value(x + x), 0.0);
     check_close("(x + y) + x feeds a result into another addition", 4.5, value(s + x), 0.0);
 
+    // backward through ADD: gradients worked out by hand
+    Tape g_tape;
+    Var a = input(g_tape, 2.0);
+    Var b = input(g_tape, 5.0);
+    Var sum = a + b;
+    backward(sum);
+    check_close("d(a + b)/da = 1", 1.0, grad(a), 0.0);
+    check_close("d(a + b)/db = 1", 1.0, grad(b), 0.0);
+    check_close("output's own gradient is the seed 1", 1.0, grad(sum), 0.0);
+
+    Var twice = a + a;
+    backward(twice);
+    check_close("d(a + a)/da = 2, both paths summed", 2.0, grad(a), 0.0);
+    check_close("b is not in a + a, so its gradient is reset to 0", 0.0, grad(b), 0.0);
+
+    Var chained = (a + b) + a;
+    backward(chained);
+    check_close("d((a + b) + a)/da = 2", 2.0, grad(a), 0.0);
+    check_close("d((a + b) + a)/db = 1", 1.0, grad(b), 0.0);
+    backward(chained);
+    check_close("a second backward gives the same gradient, not double", 2.0, grad(a), 0.0);
+
     return failure_count() == 0 ? 0 : 1;
 }
