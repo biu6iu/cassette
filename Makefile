@@ -11,6 +11,6 @@ build/test_linalg: tests/test_linalg.cpp tests/check.cpp tests/check.h src/linal
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/test_linalg.cpp tests/check.cpp src/linalg.cpp
 
-build/test_tape: tests/test_tape.cpp tests/check.cpp tests/check.h src/tape.cpp src/tape.h
+build/test_tape: tests/test_tape.cpp tests/check.cpp tests/check.h tests/finite_difference.cpp tests/finite_difference.h src/tape.cpp src/tape.h src/linalg.h
 	mkdir -p build
-	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/test_tape.cpp tests/check.cpp src/tape.cpp
+	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/test_tape.cpp tests/check.cpp tests/finite_difference.cpp src/tape.cpp
