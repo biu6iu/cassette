@@ -8,7 +8,13 @@ struct Matrix {
     std::vector<double> data;  // row-major: element (i, j) is at i * cols + j
 };
 
+struct Vector {
+    std::vector<double> data;
+};
+
 Matrix make_matrix(int rows, int cols);
 
 double& at(Matrix& m, int i, int j);
 double at(const Matrix& m, int i, int j);
+
+Vector matvec(const Matrix& X, const Vector& v);
