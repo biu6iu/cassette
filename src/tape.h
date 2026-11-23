@@ -7,7 +7,6 @@ enum Op {
     ADD,
     SUB,
     MUL,
-    NEG,
 };
 
 struct Record {
@@ -35,7 +34,6 @@ double value(const Var& v);
 Var operator+(const Var& a, const Var& b);
 Var operator-(const Var& a, const Var& b);
 Var operator*(const Var& a, const Var& b);
-Var operator-(const Var& a);
 
 void backward(const Var& output);
 double grad(const Var& v);
