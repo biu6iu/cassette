@@ -1,7 +1,21 @@
 #include "check.h"
+#include "finite_difference.h"
 #include "tape.h"
 
+double square_first(const Vector& x) {
+    return x.data[0] * x.data[0];
+}
+
+double product(const Vector& x) {
+    return x.data[0] * x.data[1];
+}
+
 int main() {
+    // central_difference on plain C++ functions, before trusting it on the tape
+    check_close("finite difference of x0^2 at 3 is 6", 6.0, central_difference(square_first, Vector{{3.0}}, 0, 1e-6), 1e-6);
+    check_close("finite difference of x0 * x1 along x1 is x0", 2.0, central_difference(product, Vector{{2.0, 5.0}}, 1, 1e-6), 1e-6);
+    check_close("finite difference of x0 * x1 along x0 is x1", 5.0, central_difference(product, Vector{{2.0, 5.0}}, 0, 1e-6), 1e-6);
+
     // input: records the value and gives each input its own slot
     Tape tape;
     Var x = input(tape, 3.0);
