@@ -34,3 +34,15 @@ Data generate_data(int n, int d, double tau, std::uint64_t seed) {
     }
     return data;
 }
+
+// its own seed keeps the evaluation point independent of the data
+Vector sample_prior(int d, double tau, std::uint64_t seed) {
+    std::mt19937_64 rng(seed);
+    std::normal_distribution<double> standard_normal(0.0, 1.0);
+
+    Vector beta{std::vector<double>(d)};
+    for (int j = 0; j < d; j++) {
+        beta.data[j] = tau * standard_normal(rng);
+    }
+    return beta;
+}
