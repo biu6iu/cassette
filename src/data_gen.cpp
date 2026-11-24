@@ -1,11 +1,8 @@
 #include "data_gen.h"
 
-#include <cmath>
 #include <random>
 
-double sigmoid(double t) {
-    return 1.0 / (1.0 + std::exp(-t));
-}
+#include "logistic_regression.h"
 
 // refer to data-generating process section in readme
 Data generate_data(int n, int d, double tau, std::uint64_t seed) {

@@ -10,6 +10,4 @@ struct Data {
     Vector y;
 };
 
-double sigmoid(double t);
-
 Data generate_data(int n, int d, double tau, std::uint64_t seed);
