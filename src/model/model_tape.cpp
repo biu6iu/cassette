@@ -1,4 +1,4 @@
-#include "model_tape.h"
+#include "model/model_tape.h"
 
 Var tape_log_posterior(const Matrix& X, const Vector& y, const Var& beta, double tau) {
     Tape& tape = *beta.tape;

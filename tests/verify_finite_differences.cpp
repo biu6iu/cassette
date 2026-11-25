@@ -1,9 +1,9 @@
 #include <cstdint>
 
 #include "check.h"
-#include "data_gen.h"
+#include "model/data_gen.h"
 #include "finite_difference.h"
-#include "logistic_regression.h"
+#include "model/model.h"
 
 const int n = 1000;
 const int d = 32;

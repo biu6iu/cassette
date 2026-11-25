@@ -1,5 +1,5 @@
 #include "check.h"
-#include "data_gen.h"
+#include "model/data_gen.h"
 
 bool same_data(const Data& a, const Data& b) {
     return a.X.data == b.X.data && a.beta_true.data == b.beta_true.data && a.y.data == b.y.data;

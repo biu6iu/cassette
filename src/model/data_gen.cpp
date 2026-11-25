@@ -1,8 +1,8 @@
-#include "data_gen.h"
+#include "model/data_gen.h"
 
 #include <random>
 
-#include "logistic_regression.h"
+#include "model/model.h"
 
 // refer to data-generating process section in readme
 Data generate_data(int n, int d, double tau, std::uint64_t seed) {

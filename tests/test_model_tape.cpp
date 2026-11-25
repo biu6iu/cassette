@@ -1,9 +1,9 @@
 #include "check.h"
-#include "logistic_regression.h"
-#include "model_tape.h"
+#include "model/model.h"
+#include "model/model_tape.h"
 
 int main() {
-    // same small problem as test_logistic_regression, so the plain functions give the expected answers
+    // same small problem as test_model, so the plain functions give the expected answers
     Matrix X = make_matrix(3, 2);
     X.data = { 1.0,  2.0,
               -1.0,  0.5,

@@ -1,7 +1,7 @@
 #include <cmath>
 
 #include "check.h"
-#include "logistic_regression.h"
+#include "model/model.h"
 
 // only safe for moderate t, which is why softplus exists
 double naive_softplus(double t) {

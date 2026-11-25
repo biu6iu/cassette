@@ -1,4 +1,4 @@
-#include "logistic_regression.h"
+#include "model/model.h"
 
 #include <algorithm>
 #include <cassert>
