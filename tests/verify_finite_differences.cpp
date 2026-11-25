@@ -1,15 +1,8 @@
-#include <cstdint>
-
 #include "check.h"
-#include "model/data_gen.h"
+#include "config.h"
 #include "finite_difference.h"
+#include "model/data_gen.h"
 #include "model/model.h"
-
-const int n = 1000;
-const int d = 32;
-const double tau = 1.0;
-const std::uint64_t data_seed = 20261124;
-const std::uint64_t beta0_seed = 20261125;
 
 // file scope because central_difference takes a plain function of beta only
 static Data data = generate_data(n, d, tau, data_seed);
