@@ -51,3 +51,5 @@ Var dot(const Var& a, const Var& b);
 void forward(Tape& tape);
 void backward(const Var& output);
 double grad(const Var& v);
+
+void replay(const Var& input_var, const Vector& x, const Var& output);

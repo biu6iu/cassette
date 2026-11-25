@@ -227,3 +227,11 @@ double grad(const Var& v) {
     assert(r.size == 1);
     return v.tape->grads[r.offset];
 }
+
+// every value recomputed in stored order, then backward (which zeros every gradient first)
+void replay(const Var& input_var, const Vector& x, const Var& output) {
+    assert(input_var.tape == output.tape);
+    set_input(input_var, x);
+    forward(*output.tape);
+    backward(output);
+}
