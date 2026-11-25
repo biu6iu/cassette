@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cmath>
 
 // every operation grows the tape the same way: one record, plus its slice of values and zeroed grads
 static Var append_record(Tape& tape, Op op, int a, int b, const Matrix* X, const std::vector<double>& values) {
@@ -63,6 +64,18 @@ Var matvec(const Matrix& X, const Var& beta) {
     return append_record(*beta.tape, MATVEC, beta.index, -1, &X, z);
 }
 
+Var softplus(const Var& v) {
+    const Record& in = v.tape->records[v.index];
+
+    std::vector<double> s(in.size);
+    for (int k = 0; k < in.size; k++) {
+        double t = v.tape->values[in.offset + k];
+        // log(1 + e^t), rearranged so e^t never overflows and log1p keeps precision when e^-|t| is tiny
+        s[k] = std::max(t, 0.0) + std::log1p(std::exp(-std::fabs(t)));
+    }
+    return append_record(*v.tape, SOFTPLUS, v.index, -1, nullptr, s);
+}
+
 void backward(const Var& output) {
     Tape& tape = *output.tape;
     
@@ -105,6 +118,15 @@ void backward(const Var& output) {
                     for (int col = 0; col < X.cols; col++) {
                         tape.grads[beta_offset + col] += at(X, row, col) * z_bar;
                     }
+                }
+                break;
+            }
+            case SOFTPLUS: {
+                int in_offset = tape.records[r.a].offset;
+                // softplus'(t) is the sigmoid
+                for (int k = 0; k < r.size; k++) {
+                    double t = tape.values[in_offset + k];
+                    tape.grads[in_offset + k] += tape.grads[r.offset + k] / (1.0 + std::exp(-t));
                 }
                 break;
             }

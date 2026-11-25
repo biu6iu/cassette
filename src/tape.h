@@ -10,6 +10,7 @@ enum Op {
     SUB,
     MUL,
     MATVEC,
+    SOFTPLUS,
 };
 
 struct Record {
@@ -40,6 +41,7 @@ Var operator+(const Var& a, const Var& b);
 Var operator-(const Var& a, const Var& b);
 Var operator*(const Var& a, const Var& b);
 Var matvec(const Matrix& X, const Var& beta);
+Var softplus(const Var& v);
 
 void backward(const Var& output);
 double grad(const Var& v);
