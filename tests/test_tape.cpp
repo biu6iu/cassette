@@ -57,6 +57,20 @@ double square_twice_value(const Vector& x) {
     return value(square_twice(tape, x));
 }
 
+// rows of two 1 x 3 matrices, so each matvec output is a scalar that backward can start from
+Matrix row_matrix(double a, double b, double c) {
+    Matrix m = make_matrix(1, 3);
+    m.data = {a, b, c};
+    return m;
+}
+
+// (A beta)(B beta) with A = (1, 2, 3) and B = (4, 5, 6)
+double two_matvecs_value(const Vector& beta) {
+    double a_beta = 1.0 * beta.data[0] + 2.0 * beta.data[1] + 3.0 * beta.data[2];
+    double b_beta = 4.0 * beta.data[0] + 5.0 * beta.data[1] + 6.0 * beta.data[2];
+    return a_beta * b_beta;
+}
+
 void check_against_finite_differences(const char* name, Var (*record)(Tape&, const Vector&),
                                       double (*f)(const Vector&), const Vector& x) {
     Tape tape;
@@ -85,6 +99,25 @@ int main() {
     check_close("y's slice starts after x's", 1.0, tape.records[y.index].offset, 0.0);
     check_close("x's gradient starts at zero", 0.0, tape.grads[0], 0.0);
     check_close("y's gradient starts at zero", 0.0, tape.grads[1], 0.0);
+
+    // vector input: one record whose slice holds every element, on its own tape so the counts below stay simple
+    Tape vector_tape;
+    input(vector_tape, 1.0);
+    Var v = input(vector_tape, Vector{{4.0, -2.0, 0.5}});
+    const Record v_record = vector_tape.records[v.index];
+    check_close("vector input adds one record", 2.0, vector_tape.records.size(), 0.0);
+    check_close("vector input record has the vector's size", 3.0, v_record.size, 0.0);
+    check_close("vector input slice starts after the scalar", 1.0, v_record.offset, 0.0);
+    check_close("vector input element 0", 4.0, vector_tape.values[v_record.offset + 0], 0.0);
+    check_close("vector input element 1", -2.0, vector_tape.values[v_record.offset + 1], 0.0);
+    check_close("vector input element 2", 0.5, vector_tape.values[v_record.offset + 2], 0.0);
+    for (int j = 0; j < 3; j++) {
+        check_close("vector input gradients start at zero", 0.0, vector_tape.grads[v_record.offset + j], 0.0);
+    }
+    // a scalar recorded after the vector must start after the whole slice, not one past its start
+    Var w = input(vector_tape, 7.0);
+    check_close("scalar after vector starts after its slice", 4.0, vector_tape.records[w.index].offset, 0.0);
+    check_close("scalar after vector reads back its value", 7.0, value(w), 0.0);
 
     // two tapes at once: recording on one leaves the other alone
     Tape other;
@@ -152,6 +185,42 @@ int main() {
     backward(mixed);
     check_close("d(a * b - a)/da = b - 1", 4.0, grad(a), 0.0);
     check_close("d(a * b - a)/db = a", 2.0, grad(b), 0.0);
+
+    // matvec: same X and beta as the linalg test, so eta = (14, 32)
+    Matrix X = make_matrix(2, 3);
+    X.data = {1, 2, 3,
+              4, 5, 6};
+    Tape matvec_tape;
+    Var beta = input(matvec_tape, Vector{{1.0, 2.0, 3.0}});
+    Var eta = matvec(X, beta);
+    const Record eta_record = matvec_tape.records[eta.index];
+    check_close("matvec records MATVEC", MATVEC, eta_record.op, 0.0);
+    check_close("matvec records beta as input a", beta.index, eta_record.a, 0.0);
+    check_close("matvec points at X instead of copying it", 1.0, eta_record.X == &X, 0.0);
+    check_close("matvec output has X.rows elements", 2.0, eta_record.size, 0.0);
+    check_close("matvec slice starts after beta's", 3.0, eta_record.offset, 0.0);
+    check_close("matvec row 0: 1*1 + 2*2 + 3*3", 14.0, matvec_tape.values[eta_record.offset + 0], 0.0);
+    check_close("matvec row 1: 4*1 + 5*2 + 6*3", 32.0, matvec_tape.values[eta_record.offset + 1], 0.0);
+    check_close("matvec gradients start at zero", 0.0, matvec_tape.grads[eta_record.offset + 1], 0.0);
+    check_close("scalar inputs carry no matrix", 1.0, matvec_tape.records[beta.index].X == nullptr, 0.0);
+
+    // matvec backward: out = (A beta)(B beta), so beta_bar = (B beta) A + (A beta) B
+    // at beta = (1, 2, 3): A beta = 14, B beta = 32, beta_bar = 32 (1, 2, 3) + 14 (4, 5, 6) = (88, 134, 180)
+    Matrix A = row_matrix(1, 2, 3);
+    Matrix B = row_matrix(4, 5, 6);
+    Vector beta_point{{1.0, 2.0, 3.0}};
+    Tape two_matvecs_tape;
+    Var beta_var = input(two_matvecs_tape, beta_point);
+    Var out = matvec(A, beta_var) * matvec(B, beta_var);
+    backward(out);
+    int beta_offset = two_matvecs_tape.records[beta_var.index].offset;
+    check_close("matvec backward, component 0", 88.0, two_matvecs_tape.grads[beta_offset + 0], 0.0);
+    check_close("matvec backward, component 1", 134.0, two_matvecs_tape.grads[beta_offset + 1], 0.0);
+    check_close("matvec backward, component 2", 180.0, two_matvecs_tape.grads[beta_offset + 2], 0.0);
+    for (int j = 0; j < 3; j++) {
+        double estimate = central_difference(two_matvecs_value, beta_point, j, 1e-6);
+        check_close("matvec backward matches finite differences", estimate, two_matvecs_tape.grads[beta_offset + j], 1e-6);
+    }
 
     // Stage 2 gate: tape gradients against finite differences
     check_against_finite_differences("gate: product rule (a + b)(a - b)", product_rule, product_rule_value, Vector{{1.5, -0.7}});

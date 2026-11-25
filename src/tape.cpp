@@ -2,21 +2,32 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cmath>
 
-// appends one scalar record, so every scalar operation grows the tape the same way
-static Var record_scalar(Tape& tape, Op op, int a, int b, double x) {
+// every operation grows the tape the same way: one record, plus its slice of values and zeroed grads
+static Var append_record(Tape& tape, Op op, int a, int b, const Matrix* X, const std::vector<double>& values) {
     int offset = static_cast<int>(tape.values.size());
-    tape.records.push_back(Record{op, a, b, offset, 1});
-    tape.values.push_back(x);
-    tape.grads.push_back(0.0);
+    int size = static_cast<int>(values.size());
+    tape.records.push_back(Record{op, a, b, offset, size, X});
+    tape.values.insert(tape.values.end(), values.begin(), values.end());
+    tape.grads.insert(tape.grads.end(), size, 0.0);
     return Var{
         &tape,
         static_cast<int>(tape.records.size()) - 1
     };
 }
 
+static Var record_scalar(Tape& tape, Op op, int a, int b, double x) {
+    return append_record(tape, op, a, b, nullptr, {x});
+}
+
 Var input(Tape& tape, double x) {
     return record_scalar(tape, INPUT, -1, -1, x);
+}
+
+// one record for the whole vector, so a vector operation can refer to all of it by a single input index
+Var input(Tape& tape, const Vector& x) {
+    return append_record(tape, INPUT, -1, -1, nullptr, x.data);
 }
 
 double value(const Var& v) {
@@ -40,8 +51,60 @@ Var operator*(const Var& a, const Var& b) {
     return record_scalar(*a.tape, MUL, a.index, b.index, value(a) * value(b));
 }
 
+Var matvec(const Matrix& X, const Var& beta) {
+    const Record& b = beta.tape->records[beta.index];
+    assert(b.size == X.cols);
+
+    std::vector<double> z(X.rows, 0.0);
+    for (int i = 0; i < X.rows; i++) {
+        for (int j = 0; j < X.cols; j++) {
+            z[i] += at(X, i, j) * beta.tape->values[b.offset + j];
+        }
+    }
+    return append_record(*beta.tape, MATVEC, beta.index, -1, &X, z);
+}
+
+Var softplus(const Var& v) {
+    const Record& in = v.tape->records[v.index];
+
+    std::vector<double> s(in.size);
+    for (int k = 0; k < in.size; k++) {
+        double t = v.tape->values[in.offset + k];
+        // log(1 + e^t), rearranged so e^t never overflows and log1p keeps precision when e^-|t| is tiny
+        s[k] = std::max(t, 0.0) + std::log1p(std::exp(-std::fabs(t)));
+    }
+    return append_record(*v.tape, SOFTPLUS, v.index, -1, nullptr, s);
+}
+
+Var sum(const Var& v) {
+    const Record& in = v.tape->records[v.index];
+
+    double total = 0.0;
+    for (int k = 0; k < in.size; k++) {
+        total += v.tape->values[in.offset + k];
+    }
+    return record_scalar(*v.tape, SUM, v.index, -1, total);
+}
+
+Var dot(const Var& a, const Var& b) {
+    assert(a.tape == b.tape);
+    const Record& ra = a.tape->records[a.index];
+    const Record& rb = a.tape->records[b.index];
+    assert(ra.size == rb.size);
+
+    double total = 0.0;
+    for (int k = 0; k < ra.size; k++) {
+        total += a.tape->values[ra.offset + k] * a.tape->values[rb.offset + k];
+    }
+    return record_scalar(*a.tape, DOT, a.index, b.index, total);
+}
+
 void backward(const Var& output) {
     Tape& tape = *output.tape;
+    
+    // a gradient is only defined for a scalar output
+    assert(tape.records[output.index].size == 1);
+
     // clear gradients from any earlier backward pass, since the rules below add to them
     std::fill(tape.grads.begin(), tape.grads.end(), 0.0);
     tape.grads[tape.records[output.index].offset] = 1.0;
@@ -67,6 +130,44 @@ void backward(const Var& output) {
                 // each input's local derivative is the other input's value
                 tape.grads[a_offset] += tape.values[b_offset] * g;
                 tape.grads[b_offset] += tape.values[a_offset] * g;
+                break;
+            }
+            case MATVEC: {
+                const Matrix& X = *r.X;
+                int beta_offset = tape.records[r.a].offset;
+                // beta_bar += X^T z_bar, row by row so X is read in memory order
+                for (int row = 0; row < X.rows; row++) {
+                    double z_bar = tape.grads[r.offset + row];
+                    for (int col = 0; col < X.cols; col++) {
+                        tape.grads[beta_offset + col] += at(X, row, col) * z_bar;
+                    }
+                }
+                break;
+            }
+            case SOFTPLUS: {
+                int in_offset = tape.records[r.a].offset;
+                // softplus'(t) is the sigmoid
+                for (int k = 0; k < r.size; k++) {
+                    double t = tape.values[in_offset + k];
+                    tape.grads[in_offset + k] += tape.grads[r.offset + k] / (1.0 + std::exp(-t));
+                }
+                break;
+            }
+            case SUM: {
+                const Record& in = tape.records[r.a];
+                for (int k = 0; k < in.size; k++) {
+                    tape.grads[in.offset + k] += g;
+                }
+                break;
+            }
+            case DOT: {
+                const Record& ra = tape.records[r.a];
+                const Record& rb = tape.records[r.b];
+                // elementwise MUL rule; when a and b are the same record both lines add to it, giving 2a
+                for (int k = 0; k < ra.size; k++) {
+                    tape.grads[ra.offset + k] += tape.values[rb.offset + k] * g;
+                    tape.grads[rb.offset + k] += tape.values[ra.offset + k] * g;
+                }
                 break;
             }
         }

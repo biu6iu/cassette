@@ -2,11 +2,17 @@
 
 #include <vector>
 
+#include "linalg.h"
+
 enum Op {
     INPUT,
     ADD,
     SUB,
     MUL,
+    MATVEC,
+    SOFTPLUS,
+    SUM,
+    DOT,
 };
 
 struct Record {
@@ -15,6 +21,7 @@ struct Record {
     int b;
     int offset;  // start of this record's slice of values and grads
     int size;
+    const Matrix* X;  // MATVEC's constant data
 };
 
 struct Tape {
@@ -29,11 +36,16 @@ struct Var {
 };
 
 Var input(Tape& tape, double x);
+Var input(Tape& tape, const Vector& x);
 double value(const Var& v);
 
 Var operator+(const Var& a, const Var& b);
 Var operator-(const Var& a, const Var& b);
 Var operator*(const Var& a, const Var& b);
+Var matvec(const Matrix& X, const Var& beta);
+Var softplus(const Var& v);
+Var sum(const Var& v);
+Var dot(const Var& a, const Var& b);
 
 void backward(const Var& output);
 double grad(const Var& v);
