@@ -4,12 +4,11 @@
 #include <cassert>
 #include <cmath>
 
-// every operation grows the tape the same way: one record, plus its slice of values and zeroed grads
-static Var append_record(Tape& tape, Op op, int a, int b, const Matrix* X, const std::vector<double>& values) {
+// every operation grows the tape the same way: one record, plus its zeroed slice of values and grads
+static Var append_record(Tape& tape, Op op, int a, int b, const Matrix* X, int size) {
     int offset = static_cast<int>(tape.values.size());
-    int size = static_cast<int>(values.size());
     tape.records.push_back(Record{op, a, b, offset, size, X});
-    tape.values.insert(tape.values.end(), values.begin(), values.end());
+    tape.values.insert(tape.values.end(), size, 0.0);
     tape.grads.insert(tape.grads.end(), size, 0.0);
     return Var{
         &tape,
@@ -17,17 +16,81 @@ static Var append_record(Tape& tape, Op op, int a, int b, const Matrix* X, const
     };
 }
 
-static Var record_scalar(Tape& tape, Op op, int a, int b, double x) {
-    return append_record(tape, op, a, b, nullptr, {x});
+// the only forward arithmetic, shared by recording and replay so both give bit-for-bit the same values
+static void forward_record(Tape& tape, int i) {
+    const Record& r = tape.records[i];
+    std::vector<double>& v = tape.values;
+    switch (r.op) {
+        case INPUT:
+            break;
+        case ADD:
+            v[r.offset] = v[tape.records[r.a].offset] + v[tape.records[r.b].offset];
+            break;
+        case SUB:
+            v[r.offset] = v[tape.records[r.a].offset] - v[tape.records[r.b].offset];
+            break;
+        case MUL:
+            v[r.offset] = v[tape.records[r.a].offset] * v[tape.records[r.b].offset];
+            break;
+        case MATVEC: {
+            int beta_offset = tape.records[r.a].offset;
+            for (int row = 0; row < r.X->rows; row++) {
+                double total = 0.0;
+                for (int col = 0; col < r.X->cols; col++) {
+                    total += at(*r.X, row, col) * v[beta_offset + col];
+                }
+                v[r.offset + row] = total;
+            }
+            break;
+        }
+        case SOFTPLUS: {
+            int in_offset = tape.records[r.a].offset;
+            for (int k = 0; k < r.size; k++) {
+                double t = v[in_offset + k];
+                // log(1 + e^t), rearranged so e^t never overflows and log1p keeps precision when e^-|t| is tiny
+                v[r.offset + k] = std::max(t, 0.0) + std::log1p(std::exp(-std::fabs(t)));
+            }
+            break;
+        }
+        case SUM: {
+            const Record& in = tape.records[r.a];
+            double total = 0.0;
+            for (int k = 0; k < in.size; k++) {
+                total += v[in.offset + k];
+            }
+            v[r.offset] = total;
+            break;
+        }
+        case DOT: {
+            const Record& ra = tape.records[r.a];
+            const Record& rb = tape.records[r.b];
+            double total = 0.0;
+            for (int k = 0; k < ra.size; k++) {
+                total += v[ra.offset + k] * v[rb.offset + k];
+            }
+            v[r.offset] = total;
+            break;
+        }
+    }
+}
+
+static Var record_op(Tape& tape, Op op, int a, int b, const Matrix* X, int size) {
+    Var out = append_record(tape, op, a, b, X, size);
+    forward_record(tape, out.index);
+    return out;
 }
 
 Var input(Tape& tape, double x) {
-    return record_scalar(tape, INPUT, -1, -1, x);
+    Var v = append_record(tape, INPUT, -1, -1, nullptr, 1);
+    tape.values[tape.records[v.index].offset] = x;
+    return v;
 }
 
 // one record for the whole vector, so a vector operation can refer to all of it by a single input index
 Var input(Tape& tape, const Vector& x) {
-    return append_record(tape, INPUT, -1, -1, nullptr, x.data);
+    Var v = append_record(tape, INPUT, -1, -1, nullptr, static_cast<int>(x.data.size()));
+    std::copy(x.data.begin(), x.data.end(), tape.values.begin() + tape.records[v.index].offset);
+    return v;
 }
 
 double value(const Var& v) {
@@ -38,65 +101,36 @@ double value(const Var& v) {
 
 Var operator+(const Var& a, const Var& b) {
     assert(a.tape == b.tape);
-    return record_scalar(*a.tape, ADD, a.index, b.index, value(a) + value(b));
+    return record_op(*a.tape, ADD, a.index, b.index, nullptr, 1);
 }
 
 Var operator-(const Var& a, const Var& b) {
     assert(a.tape == b.tape);
-    return record_scalar(*a.tape, SUB, a.index, b.index, value(a) - value(b));
+    return record_op(*a.tape, SUB, a.index, b.index, nullptr, 1);
 }
 
 Var operator*(const Var& a, const Var& b) {
     assert(a.tape == b.tape);
-    return record_scalar(*a.tape, MUL, a.index, b.index, value(a) * value(b));
+    return record_op(*a.tape, MUL, a.index, b.index, nullptr, 1);
 }
 
 Var matvec(const Matrix& X, const Var& beta) {
-    const Record& b = beta.tape->records[beta.index];
-    assert(b.size == X.cols);
-
-    std::vector<double> z(X.rows, 0.0);
-    for (int i = 0; i < X.rows; i++) {
-        for (int j = 0; j < X.cols; j++) {
-            z[i] += at(X, i, j) * beta.tape->values[b.offset + j];
-        }
-    }
-    return append_record(*beta.tape, MATVEC, beta.index, -1, &X, z);
+    assert(beta.tape->records[beta.index].size == X.cols);
+    return record_op(*beta.tape, MATVEC, beta.index, -1, &X, X.rows);
 }
 
 Var softplus(const Var& v) {
-    const Record& in = v.tape->records[v.index];
-
-    std::vector<double> s(in.size);
-    for (int k = 0; k < in.size; k++) {
-        double t = v.tape->values[in.offset + k];
-        // log(1 + e^t), rearranged so e^t never overflows and log1p keeps precision when e^-|t| is tiny
-        s[k] = std::max(t, 0.0) + std::log1p(std::exp(-std::fabs(t)));
-    }
-    return append_record(*v.tape, SOFTPLUS, v.index, -1, nullptr, s);
+    return record_op(*v.tape, SOFTPLUS, v.index, -1, nullptr, v.tape->records[v.index].size);
 }
 
 Var sum(const Var& v) {
-    const Record& in = v.tape->records[v.index];
-
-    double total = 0.0;
-    for (int k = 0; k < in.size; k++) {
-        total += v.tape->values[in.offset + k];
-    }
-    return record_scalar(*v.tape, SUM, v.index, -1, total);
+    return record_op(*v.tape, SUM, v.index, -1, nullptr, 1);
 }
 
 Var dot(const Var& a, const Var& b) {
     assert(a.tape == b.tape);
-    const Record& ra = a.tape->records[a.index];
-    const Record& rb = a.tape->records[b.index];
-    assert(ra.size == rb.size);
-
-    double total = 0.0;
-    for (int k = 0; k < ra.size; k++) {
-        total += a.tape->values[ra.offset + k] * a.tape->values[rb.offset + k];
-    }
-    return record_scalar(*a.tape, DOT, a.index, b.index, total);
+    assert(a.tape->records[a.index].size == a.tape->records[b.index].size);
+    return record_op(*a.tape, DOT, a.index, b.index, nullptr, 1);
 }
 
 void backward(const Var& output) {
