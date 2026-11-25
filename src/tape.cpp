@@ -65,6 +65,10 @@ Var matvec(const Matrix& X, const Var& beta) {
 
 void backward(const Var& output) {
     Tape& tape = *output.tape;
+    
+    // a gradient is only defined for a scalar output
+    assert(tape.records[output.index].size == 1);
+
     // clear gradients from any earlier backward pass, since the rules below add to them
     std::fill(tape.grads.begin(), tape.grads.end(), 0.0);
     tape.grads[tape.records[output.index].offset] = 1.0;
@@ -92,10 +96,18 @@ void backward(const Var& output) {
                 tape.grads[b_offset] += tape.values[a_offset] * g;
                 break;
             }
-            case MATVEC:
-                // shortcut: placeholder until the MATVEC backward step, so a gradient is never silently wrong
-                assert(false && "MATVEC backward not written yet");
+            case MATVEC: {
+                const Matrix& X = *r.X;
+                int beta_offset = tape.records[r.a].offset;
+                // beta_bar += X^T z_bar, row by row so X is read in memory order
+                for (int row = 0; row < X.rows; row++) {
+                    double z_bar = tape.grads[r.offset + row];
+                    for (int col = 0; col < X.cols; col++) {
+                        tape.grads[beta_offset + col] += at(X, row, col) * z_bar;
+                    }
+                }
                 break;
+            }
         }
     }
 }
