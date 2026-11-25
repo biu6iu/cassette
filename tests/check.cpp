@@ -1,5 +1,6 @@
 #include "check.h"
 
+#include <cassert>
 #include <cmath>
 #include <cstdio>
 
@@ -24,4 +25,17 @@ void check_close(const char* name, double expected, double actual, double rel_to
 
 int failure_count() { 
     return failures; 
+}
+
+// relative to the largest component, so a component that happens to be near 0 cannot inflate the error
+double max_relative_error(const Vector& expected, const Vector& actual) {
+    assert(expected.data.size() == actual.data.size());
+
+    double max_difference = 0.0;
+    double max_expected = 0.0;
+    for (size_t i = 0; i < expected.data.size(); i++) {
+        max_difference = std::fmax(max_difference, std::fabs(actual.data[i] - expected.data[i]));
+        max_expected = std::fmax(max_expected, std::fabs(expected.data[i]));
+    }
+    return max_difference / max_expected;
 }
