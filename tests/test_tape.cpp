@@ -308,6 +308,48 @@ int main() {
     check_close("dot(same, same) backward, component 1: 2 * -2", -4.0, self_dot_tape.grads[same_offset + 1], 0.0);
     check_close("dot(same, same) backward, component 2: 2 * 3", 6.0, self_dot_tape.grads[same_offset + 2], 0.0);
 
+    // set_input: overwrites only the input's slice, and leaves results recorded from it untouched
+    Tape set_tape;
+    Var set_beta = input(set_tape, Vector{{1.0, 2.0}});
+    Var set_sum = sum(set_beta);
+    set_input(set_beta, Vector{{10.0, -4.0}});
+    int set_offset = set_tape.records[set_beta.index].offset;
+    check_close("set_input writes element 0", 10.0, set_tape.values[set_offset + 0], 0.0);
+    check_close("set_input writes element 1", -4.0, set_tape.values[set_offset + 1], 0.0);
+    check_close("set_input does not recompute results", 3.0, value(set_sum), 0.0);
+    check_close("set_input adds no records", 2.0, set_tape.records.size(), 0.0);
+
+    // forward: recomputes every result from the new inputs, continuing the set_input test
+    forward(set_tape);
+    check_close("forward recomputes the sum: 10 + -4", 6.0, value(set_sum), 0.0);
+    check_close("forward adds no records", 2.0, set_tape.records.size(), 0.0);
+
+    // forward through a chain of every vector operation gives exactly what a fresh recording gives
+    Vector first{{1.0, 2.0, 3.0}};
+    Vector second{{-0.4, 0.9, 2.5}};
+    Tape replayed;
+    Var replayed_beta = input(replayed, first);
+    Var replayed_out = sum(softplus(matvec(X, replayed_beta))) - dot(replayed_beta, replayed_beta);
+    set_input(replayed_beta, second);
+    forward(replayed);
+    Tape fresh;
+    Var fresh_beta = input(fresh, second);
+    Var fresh_out = sum(softplus(matvec(X, fresh_beta))) - dot(fresh_beta, fresh_beta);
+    check_close("forward after set_input equals a fresh recording exactly", value(fresh_out), value(replayed_out), 0.0);
+
+    // replay: gradients equal a fresh recording's exactly, and replaying again carries nothing over
+    backward(fresh_out);
+    replay(replayed_beta, second, replayed_out);
+    int replayed_offset = replayed.records[replayed_beta.index].offset;
+    int fresh_offset = fresh.records[fresh_beta.index].offset;
+    for (int j = 0; j < 3; j++) {
+        check_close("replay gradient equals a fresh recording's exactly", fresh.grads[fresh_offset + j], replayed.grads[replayed_offset + j], 0.0);
+    }
+    replay(replayed_beta, second, replayed_out);
+    for (int j = 0; j < 3; j++) {
+        check_close("replaying twice gives the same gradient, not double", fresh.grads[fresh_offset + j], replayed.grads[replayed_offset + j], 0.0);
+    }
+
     // Stage 2 gate: tape gradients against finite differences
     check_against_finite_differences("gate: product rule (a + b)(a - b)", product_rule, product_rule_value, Vector{{1.5, -0.7}});
     check_against_finite_differences("gate: chain rule (a^2)^2", chain_rule, chain_rule_value, Vector{{1.3}});

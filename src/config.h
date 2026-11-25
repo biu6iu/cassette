@@ -8,3 +8,6 @@ const int d = 32;
 const double tau = 1.0;
 const std::uint64_t data_seed = 20261124;
 const std::uint64_t beta0_seed = 20261125;
+// the replay gate's 100 points; draw k uses replay_seed + k
+const std::uint64_t replay_seed = 20261126;
+const int replay_points = 100;
