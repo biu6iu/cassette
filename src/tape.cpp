@@ -93,6 +93,14 @@ Var input(Tape& tape, const Vector& x) {
     return v;
 }
 
+void set_input(const Var& v, const Vector& x) {
+    const Record& r = v.tape->records[v.index];
+    // only inputs may be overwritten
+    assert(r.op == INPUT);
+    assert(r.size == static_cast<int>(x.data.size()));
+    std::copy(x.data.begin(), x.data.end(), v.tape->values.begin() + r.offset);
+}
+
 double value(const Var& v) {
     const Record& r = v.tape->records[v.index];
     assert(r.size == 1);
@@ -131,6 +139,12 @@ Var dot(const Var& a, const Var& b) {
     assert(a.tape == b.tape);
     assert(a.tape->records[a.index].size == a.tape->records[b.index].size);
     return record_op(*a.tape, DOT, a.index, b.index, nullptr, 1);
+}
+
+void forward(Tape& tape) {
+    for (int i = 0; i < static_cast<int>(tape.records.size()); i++) {
+        forward_record(tape, i);
+    }
 }
 
 void backward(const Var& output) {

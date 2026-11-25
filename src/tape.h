@@ -37,6 +37,7 @@ struct Var {
 
 Var input(Tape& tape, double x);
 Var input(Tape& tape, const Vector& x);
+void set_input(const Var& v, const Vector& x);
 double value(const Var& v);
 
 Var operator+(const Var& a, const Var& b);
@@ -47,5 +48,6 @@ Var softplus(const Var& v);
 Var sum(const Var& v);
 Var dot(const Var& a, const Var& b);
 
+void forward(Tape& tape);
 void backward(const Var& output);
 double grad(const Var& v);
