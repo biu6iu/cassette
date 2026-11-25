@@ -76,6 +76,16 @@ Var softplus(const Var& v) {
     return append_record(*v.tape, SOFTPLUS, v.index, -1, nullptr, s);
 }
 
+Var sum(const Var& v) {
+    const Record& in = v.tape->records[v.index];
+
+    double total = 0.0;
+    for (int k = 0; k < in.size; k++) {
+        total += v.tape->values[in.offset + k];
+    }
+    return record_scalar(*v.tape, SUM, v.index, -1, total);
+}
+
 void backward(const Var& output) {
     Tape& tape = *output.tape;
     
@@ -127,6 +137,13 @@ void backward(const Var& output) {
                 for (int k = 0; k < r.size; k++) {
                     double t = tape.values[in_offset + k];
                     tape.grads[in_offset + k] += tape.grads[r.offset + k] / (1.0 + std::exp(-t));
+                }
+                break;
+            }
+            case SUM: {
+                const Record& in = tape.records[r.a];
+                for (int k = 0; k < in.size; k++) {
+                    tape.grads[in.offset + k] += g;
                 }
                 break;
             }
