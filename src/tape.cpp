@@ -3,16 +3,21 @@
 #include <algorithm>
 #include <cassert>
 
-// appends one scalar record, so every scalar operation grows the tape the same way
-static Var record_scalar(Tape& tape, Op op, int a, int b, double x) {
+// every operation grows the tape the same way: one record, plus its slice of values and zeroed grads
+static Var append_record(Tape& tape, Op op, int a, int b, const Matrix* X, const std::vector<double>& values) {
     int offset = static_cast<int>(tape.values.size());
-    tape.records.push_back(Record{op, a, b, offset, 1});
-    tape.values.push_back(x);
-    tape.grads.push_back(0.0);
+    int size = static_cast<int>(values.size());
+    tape.records.push_back(Record{op, a, b, offset, size, X});
+    tape.values.insert(tape.values.end(), values.begin(), values.end());
+    tape.grads.insert(tape.grads.end(), size, 0.0);
     return Var{
         &tape,
         static_cast<int>(tape.records.size()) - 1
     };
+}
+
+static Var record_scalar(Tape& tape, Op op, int a, int b, double x) {
+    return append_record(tape, op, a, b, nullptr, {x});
 }
 
 Var input(Tape& tape, double x) {
@@ -21,15 +26,7 @@ Var input(Tape& tape, double x) {
 
 // one record for the whole vector, so a vector operation can refer to all of it by a single input index
 Var input(Tape& tape, const Vector& x) {
-    int offset = static_cast<int>(tape.values.size());
-    int size = static_cast<int>(x.data.size());
-    tape.records.push_back(Record{INPUT, -1, -1, offset, size});
-    tape.values.insert(tape.values.end(), x.data.begin(), x.data.end());
-    tape.grads.insert(tape.grads.end(), size, 0.0);
-    return Var{
-        &tape,
-        static_cast<int>(tape.records.size()) - 1
-    };
+    return append_record(tape, INPUT, -1, -1, nullptr, x.data);
 }
 
 double value(const Var& v) {
@@ -51,6 +48,19 @@ Var operator-(const Var& a, const Var& b) {
 Var operator*(const Var& a, const Var& b) {
     assert(a.tape == b.tape);
     return record_scalar(*a.tape, MUL, a.index, b.index, value(a) * value(b));
+}
+
+Var matvec(const Matrix& X, const Var& beta) {
+    const Record& b = beta.tape->records[beta.index];
+    assert(b.size == X.cols);
+
+    std::vector<double> z(X.rows, 0.0);
+    for (int i = 0; i < X.rows; i++) {
+        for (int j = 0; j < X.cols; j++) {
+            z[i] += at(X, i, j) * beta.tape->values[b.offset + j];
+        }
+    }
+    return append_record(*beta.tape, MATVEC, beta.index, -1, &X, z);
 }
 
 void backward(const Var& output) {
@@ -82,6 +92,10 @@ void backward(const Var& output) {
                 tape.grads[b_offset] += tape.values[a_offset] * g;
                 break;
             }
+            case MATVEC:
+                // shortcut: placeholder until the MATVEC backward step, so a gradient is never silently wrong
+                assert(false && "MATVEC backward not written yet");
+                break;
         }
     }
 }

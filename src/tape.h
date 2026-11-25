@@ -9,6 +9,7 @@ enum Op {
     ADD,
     SUB,
     MUL,
+    MATVEC,
 };
 
 struct Record {
@@ -17,6 +18,7 @@ struct Record {
     int b;
     int offset;  // start of this record's slice of values and grads
     int size;
+    const Matrix* X;  // MATVEC's constant data
 };
 
 struct Tape {
@@ -37,6 +39,7 @@ double value(const Var& v);
 Var operator+(const Var& a, const Var& b);
 Var operator-(const Var& a, const Var& b);
 Var operator*(const Var& a, const Var& b);
+Var matvec(const Matrix& X, const Var& beta);
 
 void backward(const Var& output);
 double grad(const Var& v);
