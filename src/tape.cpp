@@ -19,6 +19,19 @@ Var input(Tape& tape, double x) {
     return record_scalar(tape, INPUT, -1, -1, x);
 }
 
+// one record for the whole vector, so a vector operation can refer to all of it by a single input index
+Var input(Tape& tape, const Vector& x) {
+    int offset = static_cast<int>(tape.values.size());
+    int size = static_cast<int>(x.data.size());
+    tape.records.push_back(Record{INPUT, -1, -1, offset, size});
+    tape.values.insert(tape.values.end(), x.data.begin(), x.data.end());
+    tape.grads.insert(tape.grads.end(), size, 0.0);
+    return Var{
+        &tape,
+        static_cast<int>(tape.records.size()) - 1
+    };
+}
+
 double value(const Var& v) {
     const Record& r = v.tape->records[v.index];
     assert(r.size == 1);

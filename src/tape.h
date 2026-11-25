@@ -2,6 +2,8 @@
 
 #include <vector>
 
+#include "linalg.h"
+
 enum Op {
     INPUT,
     ADD,
@@ -29,6 +31,7 @@ struct Var {
 };
 
 Var input(Tape& tape, double x);
+Var input(Tape& tape, const Vector& x);
 double value(const Var& v);
 
 Var operator+(const Var& a, const Var& b);
