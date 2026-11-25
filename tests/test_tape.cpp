@@ -1,3 +1,5 @@
+#include <cmath>
+
 #include "check.h"
 #include "finite_difference.h"
 #include "tape.h"
@@ -69,6 +71,15 @@ double two_matvecs_value(const Vector& beta) {
     double a_beta = 1.0 * beta.data[0] + 2.0 * beta.data[1] + 3.0 * beta.data[2];
     double b_beta = 4.0 * beta.data[0] + 5.0 * beta.data[1] + 6.0 * beta.data[2];
     return a_beta * b_beta;
+}
+
+// A softplus(v) with A = (1, 2, 3), written with the naive formula since the test point is moderate
+double weighted_softplus_value(const Vector& v) {
+    double total = 0.0;
+    for (int k = 0; k < 3; k++) {
+        total += (k + 1) * std::log(1.0 + std::exp(v.data[k]));
+    }
+    return total;
 }
 
 void check_against_finite_differences(const char* name, Var (*record)(Tape&, const Vector&),
@@ -143,11 +154,11 @@ int main() {
     Tape g_tape;
     Var a = input(g_tape, 2.0);
     Var b = input(g_tape, 5.0);
-    Var sum = a + b;
-    backward(sum);
+    Var a_plus_b = a + b;
+    backward(a_plus_b);
     check_close("d(a + b)/da = 1", 1.0, grad(a), 0.0);
     check_close("d(a + b)/db = 1", 1.0, grad(b), 0.0);
-    check_close("output's own gradient is the seed 1", 1.0, grad(sum), 0.0);
+    check_close("output's own gradient is the seed 1", 1.0, grad(a_plus_b), 0.0);
 
     Var twice = a + a;
     backward(twice);
@@ -221,6 +232,81 @@ int main() {
         double estimate = central_difference(two_matvecs_value, beta_point, j, 1e-6);
         check_close("matvec backward matches finite differences", estimate, two_matvecs_tape.grads[beta_offset + j], 1e-6);
     }
+
+    // softplus forward: stable at both extremes, where the naive formula gives inf or loses e^t entirely
+    Tape softplus_tape;
+    Var t = input(softplus_tape, Vector{{0.0, 1000.0, -1000.0}});
+    Var s_of_t = softplus(t);
+    const Record s_record = softplus_tape.records[s_of_t.index];
+    check_close("softplus records SOFTPLUS", SOFTPLUS, s_record.op, 0.0);
+    check_close("softplus keeps its input's size", 3.0, s_record.size, 0.0);
+    check_close("softplus(0) = log 2", std::log(2.0), softplus_tape.values[s_record.offset + 0], 1e-15);
+    check_close("softplus(1000) = 1000", 1000.0, softplus_tape.values[s_record.offset + 1], 1e-15);
+    check_close("softplus(-1000) = 0", 0.0, softplus_tape.values[s_record.offset + 2], 0.0);
+
+    // softplus backward: out = A softplus(t), so t_bar = A_k sigmoid(t_k) = (1 * 0.5, 2 * 1, 3 * 0)
+    backward(matvec(A, s_of_t));
+    int t_offset = softplus_tape.records[t.index].offset;
+    check_close("softplus backward at 0", 0.5, softplus_tape.grads[t_offset + 0], 0.0);
+    check_close("softplus backward at 1000", 2.0, softplus_tape.grads[t_offset + 1], 0.0);
+    check_close("softplus backward at -1000", 0.0, softplus_tape.grads[t_offset + 2], 0.0);
+
+    Vector moderate{{0.3, -1.2, 2.0}};
+    Tape moderate_tape;
+    Var m = input(moderate_tape, moderate);
+    backward(matvec(A, softplus(m)));
+    int m_offset = moderate_tape.records[m.index].offset;
+    for (int k = 0; k < 3; k++) {
+        double estimate = central_difference(weighted_softplus_value, moderate, k, 1e-6);
+        check_close("softplus backward matches finite differences", estimate, moderate_tape.grads[m_offset + k], 1e-6);
+    }
+
+    // sum forward and backward: every element gets the output's gradient
+    Tape sum_tape;
+    Var u = input(sum_tape, Vector{{1.0, 2.0, 3.5}});
+    Var total = sum(u);
+    check_close("sum records SUM", SUM, sum_tape.records[total.index].op, 0.0);
+    check_close("sum: 1 + 2 + 3.5", 6.5, value(total), 0.0);
+    backward(total);
+    int u_offset = sum_tape.records[u.index].offset;
+    for (int k = 0; k < 3; k++) {
+        check_close("sum backward gives every element 1", 1.0, sum_tape.grads[u_offset + k], 0.0);
+    }
+
+    // multi-row matvec backward: sum(X beta) has gradient X^T (1, 1), the column sums of X = (5, 7, 9)
+    Tape column_sums_tape;
+    Var beta_rows = input(column_sums_tape, Vector{{1.0, 2.0, 3.0}});
+    backward(sum(matvec(X, beta_rows)));
+    int rows_offset = column_sums_tape.records[beta_rows.index].offset;
+    check_close("multi-row matvec backward, column 0: 1 + 4", 5.0, column_sums_tape.grads[rows_offset + 0], 0.0);
+    check_close("multi-row matvec backward, column 1: 2 + 5", 7.0, column_sums_tape.grads[rows_offset + 1], 0.0);
+    check_close("multi-row matvec backward, column 2: 3 + 6", 9.0, column_sums_tape.grads[rows_offset + 2], 0.0);
+
+    // dot forward and backward: a_bar = b and b_bar = a
+    Tape dot_tape;
+    Var p = input(dot_tape, Vector{{1.0, 2.0, 3.0}});
+    Var q = input(dot_tape, Vector{{4.0, -5.0, 6.0}});
+    Var pq = dot(p, q);
+    check_close("dot records DOT", DOT, dot_tape.records[pq.index].op, 0.0);
+    check_close("dot: 1*4 + 2*-5 + 3*6", 12.0, value(pq), 0.0);
+    backward(pq);
+    int p_offset = dot_tape.records[p.index].offset;
+    int q_offset = dot_tape.records[q.index].offset;
+    for (int k = 0; k < 3; k++) {
+        check_close("dot backward: p_bar = q", dot_tape.values[q_offset + k], dot_tape.grads[p_offset + k], 0.0);
+        check_close("dot backward: q_bar = p", dot_tape.values[p_offset + k], dot_tape.grads[q_offset + k], 0.0);
+    }
+
+    // dot with itself: both backward lines add into the same slice, so the gradient of ||v||^2 is 2v
+    Tape self_dot_tape;
+    Var same = input(self_dot_tape, Vector{{1.0, -2.0, 3.0}});
+    Var same_same = dot(same, same);
+    check_close("dot(same, same): 1 + 4 + 9", 14.0, value(same_same), 0.0);
+    backward(same_same);
+    int same_offset = self_dot_tape.records[same.index].offset;
+    check_close("dot(same, same) backward, component 0: 2 * 1", 2.0, self_dot_tape.grads[same_offset + 0], 0.0);
+    check_close("dot(same, same) backward, component 1: 2 * -2", -4.0, self_dot_tape.grads[same_offset + 1], 0.0);
+    check_close("dot(same, same) backward, component 2: 2 * 3", 6.0, self_dot_tape.grads[same_offset + 2], 0.0);
 
     // Stage 2 gate: tape gradients against finite differences
     check_against_finite_differences("gate: product rule (a + b)(a - b)", product_rule, product_rule_value, Vector{{1.5, -0.7}});
