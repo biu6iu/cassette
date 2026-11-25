@@ -86,6 +86,19 @@ Var sum(const Var& v) {
     return record_scalar(*v.tape, SUM, v.index, -1, total);
 }
 
+Var dot(const Var& a, const Var& b) {
+    assert(a.tape == b.tape);
+    const Record& ra = a.tape->records[a.index];
+    const Record& rb = a.tape->records[b.index];
+    assert(ra.size == rb.size);
+
+    double total = 0.0;
+    for (int k = 0; k < ra.size; k++) {
+        total += a.tape->values[ra.offset + k] * a.tape->values[rb.offset + k];
+    }
+    return record_scalar(*a.tape, DOT, a.index, b.index, total);
+}
+
 void backward(const Var& output) {
     Tape& tape = *output.tape;
     
@@ -144,6 +157,16 @@ void backward(const Var& output) {
                 const Record& in = tape.records[r.a];
                 for (int k = 0; k < in.size; k++) {
                     tape.grads[in.offset + k] += g;
+                }
+                break;
+            }
+            case DOT: {
+                const Record& ra = tape.records[r.a];
+                const Record& rb = tape.records[r.b];
+                // elementwise MUL rule; when a and b are the same record both lines add to it, giving 2a
+                for (int k = 0; k < ra.size; k++) {
+                    tape.grads[ra.offset + k] += tape.values[rb.offset + k] * g;
+                    tape.grads[rb.offset + k] += tape.values[ra.offset + k] * g;
                 }
                 break;
             }
