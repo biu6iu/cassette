@@ -3,7 +3,7 @@ CXXFLAGS = -std=c++17 -Wall -Wextra
 
 .PHONY: test
 
-test: build/test_linalg build/test_tape build/test_data_gen build/test_model build/verify_finite_differences build/test_model_tape build/verify_closed_form build/verify_replay build/test_graph build/test_model_graph
+test: build/test_linalg build/test_tape build/test_data_gen build/test_model build/verify_finite_differences build/test_model_tape build/verify_closed_form build/verify_replay build/test_graph build/test_model_graph build/verify_graph_replay
 	./build/test_linalg
 	./build/test_tape
 	./build/test_data_gen
@@ -14,6 +14,7 @@ test: build/test_linalg build/test_tape build/test_data_gen build/test_model bui
 	./build/verify_replay
 	./build/test_graph
 	./build/test_model_graph
+	./build/verify_graph_replay
 
 build/test_linalg: tests/test_linalg.cpp tests/check.cpp tests/check.h src/linalg.cpp src/linalg.h
 	mkdir -p build
@@ -54,3 +55,7 @@ build/test_graph: tests/test_graph.cpp tests/check.cpp tests/check.h src/graph.c
 build/test_model_graph: tests/test_model_graph.cpp tests/check.cpp tests/check.h src/model/model_graph.cpp src/model/model_graph.h src/graph.cpp src/graph.h src/model/model.cpp src/model/model.h src/linalg.cpp src/linalg.h
 	mkdir -p build
 	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/test_model_graph.cpp tests/check.cpp src/model/model_graph.cpp src/graph.cpp src/model/model.cpp src/linalg.cpp
+
+build/verify_graph_replay: tests/verify_graph_replay.cpp src/config.h tests/check.cpp tests/check.h src/model/data_gen.cpp src/model/data_gen.h src/model/model.cpp src/model/model.h src/model/model_graph.cpp src/model/model_graph.h src/graph.cpp src/graph.h src/linalg.cpp src/linalg.h
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/verify_graph_replay.cpp tests/check.cpp src/model/data_gen.cpp src/model/model.cpp src/model/model_graph.cpp src/graph.cpp src/linalg.cpp
