@@ -15,5 +15,7 @@ const int replay_points = 100;
 // benchmark protocol
 const int warm_up_calls = 10;
 const long long min_batch_ns = 10000000;
-// calls per timed batch, shared by all four conditions. Set from a pilot run of ./build/benchmark --calibrate
+// calls per timed batch, shared by all four conditions. Set from ./build/benchmark --calibrate
 const int batch_k = 256;
+const int repetitions = 30;
+const std::uint64_t shuffle_seed = 20261127;

@@ -31,16 +31,30 @@ int main(int argc, char** argv) {
     }
 
     const char* names[] = {"graph", "graph reused", "tape", "tape reused"};
-    Condition conditions[] = {GRAPH, GRAPH_REUSED, TAPE, TAPE_REUSED};
-    for (int i = 0; i < 4; i++) {
-        warm_up(c, conditions[i], beta0, grad_out);
-        long long batch_ns = time_batch(c, conditions[i], beta0, grad_out, batch_k);
+    std::vector<Measurement> measurements = run_repetitions(c, beta0, grad_out, repetitions);
+    for (const Measurement& m : measurements) {
         // a short batch means timer noise could matter, so the run is invalid rather than reported
-        if (batch_ns < min_batch_ns) {
-            std::printf("%s: batch took %lld ns, under the %lld ns minimum: no timings produced\n", names[i], batch_ns, min_batch_ns);
+        if (m.batch_ns < min_batch_ns) {
+            std::printf("rep %d, position %d, %s: batch took %lld ns, under the %lld ns minimum: no timings produced\n", m.rep, m.position, names[m.condition], m.batch_ns, min_batch_ns);
             return 1;
         }
-        std::printf("%s: K = %d, batch %lld ns, %.2f us per call\n", names[i], batch_k, batch_ns, batch_ns / 1000.0 / batch_k);
+    }
+
+    for (int condition = 0; condition < 4; condition++) {
+        long long fastest = -1;
+        long long slowest = -1;
+        for (const Measurement& m : measurements) {
+            if (m.condition != condition) {
+                continue;
+            }
+            if (fastest < 0 || m.batch_ns < fastest) {
+                fastest = m.batch_ns;
+            }
+            if (m.batch_ns > slowest) {
+                slowest = m.batch_ns;
+            }
+        }
+        std::printf("%s: %d batches of K = %d, %.2f to %.2f us per call\n", names[condition], repetitions, batch_k, fastest / 1000.0 / batch_k, slowest / 1000.0 / batch_k);
     }
 
     return 0;

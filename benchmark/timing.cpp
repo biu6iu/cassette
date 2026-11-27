@@ -1,6 +1,8 @@
 #include "timing.h"
 
+#include <algorithm>
 #include <chrono>
+#include <random>
 
 #include "config.h"
 
@@ -42,4 +44,22 @@ int calibrate_k(Conditions& c, const Vector& beta, Vector& grad_out) {
         }
         k *= 2;
     }
+}
+
+// a new random order each repetition spreads slow drift, such as the processor heating up, over all four conditions
+std::vector<Measurement> run_repetitions(Conditions& c, const Vector& beta, Vector& grad_out, int r) {
+    for (Condition condition : all_conditions) {
+        warm_up(c, condition, beta, grad_out);
+    }
+    std::mt19937_64 rng(shuffle_seed);
+    std::vector<Condition> order = {GRAPH, GRAPH_REUSED, TAPE, TAPE_REUSED};
+    std::vector<Measurement> measurements;
+    for (int rep = 0; rep < r; rep++) {
+        std::shuffle(order.begin(), order.end(), rng);
+        for (int position = 0; position < 4; position++) {
+            long long batch_ns = time_batch(c, order[position], beta, grad_out, batch_k);
+            measurements.push_back({rep, position, order[position], batch_ns});
+        }
+    }
+    return measurements;
 }
