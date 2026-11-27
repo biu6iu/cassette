@@ -13,8 +13,8 @@ int main() {
     double tau = 2.0;
 
     Tape tape;
-    Var beta = input(tape, beta_point);
-    Var lp = tape_log_posterior(X, y, beta, tau);
+    TapeVar beta = input(tape, beta_point);
+    TapeVar lp = tape_log_posterior(X, y, beta, tau);
     // inputs beta, y, c; then MATVEC, DOT, SOFTPLUS, SUM, DOT, MUL, SUB, SUB
     check_close("tape log-posterior records 11 operations", 11.0, tape.records.size(), 0.0);
     check_close("tape log-posterior value matches the plain one", log_posterior(X, y, beta_point, tau), value(lp), 1e-14);

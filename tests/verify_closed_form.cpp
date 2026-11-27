@@ -11,7 +11,7 @@ int main() {
     Vector expected = log_posterior_gradient(data.X, data.y, beta0, tau);
 
     Tape tape;
-    Var beta = input(tape, beta0);
+    TapeVar beta = input(tape, beta0);
     backward(tape_log_posterior(data.X, data.y, beta, tau));
     int beta_offset = tape.records[beta.index].offset;
     Vector tape_gradient{std::vector<double>(tape.grads.begin() + beta_offset, tape.grads.begin() + beta_offset + d)};

@@ -8,8 +8,8 @@ int main() {
 
     // recorded once, then only replayed
     Tape reused;
-    Var reused_beta = input(reused, sample_prior(d, tau, beta0_seed));
-    Var reused_lp = tape_log_posterior(data.X, data.y, reused_beta, tau);
+    TapeVar reused_beta = input(reused, sample_prior(d, tau, beta0_seed));
+    TapeVar reused_lp = tape_log_posterior(data.X, data.y, reused_beta, tau);
     int reused_offset = reused.records[reused_beta.index].offset;
 
     int mismatches = 0;
@@ -18,8 +18,8 @@ int main() {
         replay(reused_beta, beta, reused_lp);
 
         Tape fresh;
-        Var fresh_beta = input(fresh, beta);
-        Var fresh_lp = tape_log_posterior(data.X, data.y, fresh_beta, tau);
+        TapeVar fresh_beta = input(fresh, beta);
+        TapeVar fresh_lp = tape_log_posterior(data.X, data.y, fresh_beta, tau);
         backward(fresh_lp);
         int fresh_offset = fresh.records[fresh_beta.index].offset;
 
