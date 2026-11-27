@@ -1,5 +1,7 @@
 CXX = c++
 CXXFLAGS = -std=c++17 -Wall -Wextra
+# the timed program is optimised; the tests are not, so they stay quick to build and easy to debug
+BENCHFLAGS = $(CXXFLAGS) -O2
 
 .PHONY: test benchmark
 
@@ -63,6 +65,6 @@ build/test_check: tests/test_check.cpp tests/check.cpp tests/check.h src/linalg.
 benchmark: build/benchmark
 	./build/benchmark
 
-build/benchmark: benchmark/benchmark.cpp benchmark/verification.cpp benchmark/verification.h benchmark/conditions.cpp benchmark/conditions.h src/config.h tests/check.cpp tests/check.h tests/finite_difference.cpp tests/finite_difference.h src/model/data_gen.cpp src/model/data_gen.h src/model/model.cpp src/model/model.h src/model/model_tape.cpp src/model/model_tape.h src/tape.cpp src/tape.h src/model/model_graph.cpp src/model/model_graph.h src/graph.cpp src/graph.h src/linalg.cpp src/linalg.h
+build/benchmark: benchmark/benchmark.cpp benchmark/timing.cpp benchmark/timing.h benchmark/verification.cpp benchmark/verification.h benchmark/conditions.cpp benchmark/conditions.h src/config.h tests/check.cpp tests/check.h tests/finite_difference.cpp tests/finite_difference.h src/model/data_gen.cpp src/model/data_gen.h src/model/model.cpp src/model/model.h src/model/model_tape.cpp src/model/model_tape.h src/tape.cpp src/tape.h src/model/model_graph.cpp src/model/model_graph.h src/graph.cpp src/graph.h src/linalg.cpp src/linalg.h
 	mkdir -p build
-	$(CXX) $(CXXFLAGS) -Isrc -Itests -Ibenchmark -o $@ benchmark/benchmark.cpp benchmark/verification.cpp benchmark/conditions.cpp tests/check.cpp tests/finite_difference.cpp src/model/data_gen.cpp src/model/model.cpp src/model/model_tape.cpp src/tape.cpp src/model/model_graph.cpp src/graph.cpp src/linalg.cpp
+	$(CXX) $(BENCHFLAGS) -Isrc -Itests -Ibenchmark -o $@ benchmark/benchmark.cpp benchmark/timing.cpp benchmark/verification.cpp benchmark/conditions.cpp tests/check.cpp tests/finite_difference.cpp src/model/data_gen.cpp src/model/model.cpp src/model/model_tape.cpp src/tape.cpp src/model/model_graph.cpp src/graph.cpp src/linalg.cpp
