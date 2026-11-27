@@ -26,6 +26,13 @@ GraphVar input(const Vector& x) {
     return GraphVar{node};
 }
 
+void set_input(const GraphVar& v, const Vector& x) {
+    // only inputs may be overwritten
+    assert(v.node->inputs.empty());
+    assert(v.node->value.size() == x.data.size());
+    std::copy(x.data.begin(), x.data.end(), v.node->value.begin());
+}
+
 double value(const GraphVar& v) {
     assert(v.node->value.size() == 1);
     return v.node->value[0];
@@ -33,7 +40,10 @@ double value(const GraphVar& v) {
 
 GraphVar operator+(const GraphVar& a, const GraphVar& b) {
     std::shared_ptr<Node> node = new_node(1, {a.node, b.node});
-    node->value[0] = value(a) + value(b);
+    node->forward = [](Node& n) {
+        n.value[0] = n.inputs[0]->value[0] + n.inputs[1]->value[0];
+    };
+    node->forward(*node);
 
     node->backward = [](Node& n) {
         n.inputs[0]->grad[0] += n.grad[0];
@@ -44,7 +54,10 @@ GraphVar operator+(const GraphVar& a, const GraphVar& b) {
 
 GraphVar operator-(const GraphVar& a, const GraphVar& b) {
     std::shared_ptr<Node> node = new_node(1, {a.node, b.node});
-    node->value[0] = value(a) - value(b);
+    node->forward = [](Node& n) {
+        n.value[0] = n.inputs[0]->value[0] - n.inputs[1]->value[0];
+    };
+    node->forward(*node);
 
     node->backward = [](Node& n) {
         n.inputs[0]->grad[0] += n.grad[0];
@@ -55,8 +68,11 @@ GraphVar operator-(const GraphVar& a, const GraphVar& b) {
 
 GraphVar operator*(const GraphVar& a, const GraphVar& b) {
     std::shared_ptr<Node> node = new_node(1, {a.node, b.node});
-    node->value[0] = value(a) * value(b);
-    
+    node->forward = [](Node& n) {
+        n.value[0] = n.inputs[0]->value[0] * n.inputs[1]->value[0];
+    };
+    node->forward(*node);
+
     // each input's local derivative is the other input's value
     node->backward = [](Node& n) {
         n.inputs[0]->grad[0] += n.inputs[1]->value[0] * n.grad[0];
@@ -66,19 +82,23 @@ GraphVar operator*(const GraphVar& a, const GraphVar& b) {
 }
 
 GraphVar matvec(const Matrix& X, const GraphVar& beta) {
-    const std::vector<double>& b = beta.node->value;
-    assert(static_cast<int>(b.size()) == X.cols);
+    assert(static_cast<int>(beta.node->value.size()) == X.cols);
 
     std::shared_ptr<Node> node = new_node(X.rows, {beta.node});
-    for (int row = 0; row < X.rows; row++) {
-        double total = 0.0;
-        for (int col = 0; col < X.cols; col++) {
-            total += at(X, row, col) * b[col];
-        }
-        node->value[row] = total;
-    }
     // X is captured by pointer so the node never copies the data
     const Matrix* Xp = &X;
+    node->forward = [Xp](Node& n) {
+        const std::vector<double>& b = n.inputs[0]->value;
+        for (int row = 0; row < Xp->rows; row++) {
+            double total = 0.0;
+            for (int col = 0; col < Xp->cols; col++) {
+                total += at(*Xp, row, col) * b[col];
+            }
+            n.value[row] = total;
+        }
+    };
+    node->forward(*node);
+
     node->backward = [Xp](Node& n) {
         std::vector<double>& beta_grad = n.inputs[0]->grad;
         // beta_bar += X^T z_bar, row by row so X is read in memory order
@@ -92,14 +112,16 @@ GraphVar matvec(const Matrix& X, const GraphVar& beta) {
 }
 
 GraphVar softplus(const GraphVar& v) {
-    const std::vector<double>& in = v.node->value;
-    int size = static_cast<int>(in.size());
+    std::shared_ptr<Node> node = new_node(static_cast<int>(v.node->value.size()), {v.node});
+    node->forward = [](Node& n) {
+        const std::vector<double>& in = n.inputs[0]->value;
+        for (size_t k = 0; k < in.size(); k++) {
+            // log(1 + e^t), rearranged so e^t never overflows and log1p keeps precision when e^-|t| is tiny
+            n.value[k] = std::max(in[k], 0.0) + std::log1p(std::exp(-std::fabs(in[k])));
+        }
+    };
+    node->forward(*node);
 
-    std::shared_ptr<Node> node = new_node(size, {v.node});
-    for (int k = 0; k < size; k++) {
-        // log(1 + e^t), rearranged so e^t never overflows and log1p keeps precision when e^-|t| is tiny
-        node->value[k] = std::max(in[k], 0.0) + std::log1p(std::exp(-std::fabs(in[k])));
-    }
     // softplus'(t) is the sigmoid
     node->backward = [](Node& n) {
         Node& in = *n.inputs[0];
@@ -111,12 +133,15 @@ GraphVar softplus(const GraphVar& v) {
 }
 
 GraphVar sum(const GraphVar& v) {
-    double total = 0.0;
-    for (double x : v.node->value) {
-        total += x;
-    }
     std::shared_ptr<Node> node = new_node(1, {v.node});
-    node->value[0] = total;
+    node->forward = [](Node& n) {
+        double total = 0.0;
+        for (double x : n.inputs[0]->value) {
+            total += x;
+        }
+        n.value[0] = total;
+    };
+    node->forward(*node);
 
     node->backward = [](Node& n) {
         for (double& g : n.inputs[0]->grad) {
@@ -127,16 +152,19 @@ GraphVar sum(const GraphVar& v) {
 }
 
 GraphVar dot(const GraphVar& a, const GraphVar& b) {
-    const std::vector<double>& x = a.node->value;
-    const std::vector<double>& y = b.node->value;
-    assert(x.size() == y.size());
+    assert(a.node->value.size() == b.node->value.size());
 
-    double total = 0.0;
-    for (size_t k = 0; k < x.size(); k++) {
-        total += x[k] * y[k];
-    }
     std::shared_ptr<Node> node = new_node(1, {a.node, b.node});
-    node->value[0] = total;
+    node->forward = [](Node& n) {
+        const std::vector<double>& x = n.inputs[0]->value;
+        const std::vector<double>& y = n.inputs[1]->value;
+        double total = 0.0;
+        for (size_t k = 0; k < x.size(); k++) {
+            total += x[k] * y[k];
+        }
+        n.value[0] = total;
+    };
+    node->forward(*node);
 
     node->backward = [](Node& n) {
         Node& a = *n.inputs[0];
@@ -168,16 +196,27 @@ std::vector<Node*> topological_order(const GraphVar& output) {
     return order;
 }
 
-void backward(const GraphVar& output) {
-    // a gradient is only defined for a scalar output
-    assert(output.node->value.size() == 1);
+void forward(const std::vector<Node*>& order) {
+    for (Node* node : order) {
+        if (!node->forward) {
+            assert(node->inputs.empty());
+            continue;
+        }
+        node->forward(*node);
+    }
+}
 
-    std::vector<Node*> order = topological_order(output);
+// the output is the last node of a topological order so the order alone is enough
+void backward(const std::vector<Node*>& order) {
+    Node* output = order.back();
+    // a gradient is only defined for a scalar output
+    assert(output->value.size() == 1);
+
     // clear gradients from any earlier backward pass since the rules add to them
     for (Node* node : order) {
         std::fill(node->grad.begin(), node->grad.end(), 0.0);
     }
-    output.node->grad[0] = 1.0;
+    output->grad[0] = 1.0;
 
     for (int i = static_cast<int>(order.size()) - 1; i >= 0; i--) {
         Node* node = order[i];
@@ -190,7 +229,19 @@ void backward(const GraphVar& output) {
     }
 }
 
+// rebuild mode sorts on every call and reuse mode keeps the order and calls the overload above directly
+void backward(const GraphVar& output) {
+    backward(topological_order(output));
+}
+
 double grad(const GraphVar& v) {
     assert(v.node->grad.size() == 1);
     return v.node->grad[0];
+}
+
+// recompute every value in the stored order, then perform backward pass
+void replay(const GraphVar& input_var, const Vector& x, const std::vector<Node*>& order) {
+    set_input(input_var, x);
+    forward(order);
+    backward(order);
 }
