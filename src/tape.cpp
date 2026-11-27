@@ -101,6 +101,12 @@ void set_input(const TapeVar& v, const Vector& x) {
     std::copy(x.data.begin(), x.data.end(), v.tape->values.begin() + r.offset);
 }
 
+void clear(Tape& tape) {
+    tape.records.clear();
+    tape.values.clear();
+    tape.grads.clear();
+}
+
 double value(const TapeVar& v) {
     const Record& r = v.tape->records[v.index];
     assert(r.size == 1);

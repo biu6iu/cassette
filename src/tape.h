@@ -39,6 +39,7 @@ TapeVar input(Tape& tape, double x);
 TapeVar input(Tape& tape, const Vector& x);
 void set_input(const TapeVar& v, const Vector& x);
 double value(const TapeVar& v);
+void clear(Tape& tape);
 
 TapeVar operator+(const TapeVar& a, const TapeVar& b);
 TapeVar operator-(const TapeVar& a, const TapeVar& b);
