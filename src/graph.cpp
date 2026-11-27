@@ -34,6 +34,7 @@ double value(const GraphVar& v) {
 GraphVar operator+(const GraphVar& a, const GraphVar& b) {
     std::shared_ptr<Node> node = new_node(1, {a.node, b.node});
     node->value[0] = value(a) + value(b);
+
     node->backward = [](Node& n) {
         n.inputs[0]->grad[0] += n.grad[0];
         n.inputs[1]->grad[0] += n.grad[0];
@@ -44,12 +45,23 @@ GraphVar operator+(const GraphVar& a, const GraphVar& b) {
 GraphVar operator-(const GraphVar& a, const GraphVar& b) {
     std::shared_ptr<Node> node = new_node(1, {a.node, b.node});
     node->value[0] = value(a) - value(b);
+
+    node->backward = [](Node& n) {
+        n.inputs[0]->grad[0] += n.grad[0];
+        n.inputs[1]->grad[0] -= n.grad[0];
+    };
     return GraphVar{node};
 }
 
 GraphVar operator*(const GraphVar& a, const GraphVar& b) {
     std::shared_ptr<Node> node = new_node(1, {a.node, b.node});
     node->value[0] = value(a) * value(b);
+    
+    // each input's local derivative is the other input's value
+    node->backward = [](Node& n) {
+        n.inputs[0]->grad[0] += n.inputs[1]->value[0] * n.grad[0];
+        n.inputs[1]->grad[0] += n.inputs[0]->value[0] * n.grad[0];
+    };
     return GraphVar{node};
 }
 
@@ -65,6 +77,17 @@ GraphVar matvec(const Matrix& X, const GraphVar& beta) {
         }
         node->value[row] = total;
     }
+    // X is captured by pointer so the node never copies the data
+    const Matrix* Xp = &X;
+    node->backward = [Xp](Node& n) {
+        std::vector<double>& beta_grad = n.inputs[0]->grad;
+        // beta_bar += X^T z_bar, row by row so X is read in memory order
+        for (int row = 0; row < Xp->rows; row++) {
+            for (int col = 0; col < Xp->cols; col++) {
+                beta_grad[col] += at(*Xp, row, col) * n.grad[row];
+            }
+        }
+    };
     return GraphVar{node};
 }
 
@@ -77,6 +100,13 @@ GraphVar softplus(const GraphVar& v) {
         // log(1 + e^t), rearranged so e^t never overflows and log1p keeps precision when e^-|t| is tiny
         node->value[k] = std::max(in[k], 0.0) + std::log1p(std::exp(-std::fabs(in[k])));
     }
+    // softplus'(t) is the sigmoid
+    node->backward = [](Node& n) {
+        Node& in = *n.inputs[0];
+        for (size_t k = 0; k < n.grad.size(); k++) {
+            in.grad[k] += n.grad[k] / (1.0 + std::exp(-in.value[k]));
+        }
+    };
     return GraphVar{node};
 }
 
@@ -87,6 +117,12 @@ GraphVar sum(const GraphVar& v) {
     }
     std::shared_ptr<Node> node = new_node(1, {v.node});
     node->value[0] = total;
+
+    node->backward = [](Node& n) {
+        for (double& g : n.inputs[0]->grad) {
+            g += n.grad[0];
+        }
+    };
     return GraphVar{node};
 }
 
@@ -101,6 +137,15 @@ GraphVar dot(const GraphVar& a, const GraphVar& b) {
     }
     std::shared_ptr<Node> node = new_node(1, {a.node, b.node});
     node->value[0] = total;
+
+    node->backward = [](Node& n) {
+        Node& a = *n.inputs[0];
+        Node& b = *n.inputs[1];
+        for (size_t k = 0; k < a.grad.size(); k++) {
+            a.grad[k] += b.value[k] * n.grad[0];
+            b.grad[k] += a.value[k] * n.grad[0];
+        }
+    };
     return GraphVar{node};
 }
 
