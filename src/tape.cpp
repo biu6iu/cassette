@@ -5,12 +5,12 @@
 #include <cmath>
 
 // every operation grows the tape the same way: one record, plus its zeroed slice of values and grads
-static Var append_record(Tape& tape, Op op, int a, int b, const Matrix* X, int size) {
+static TapeVar append_record(Tape& tape, Op op, int a, int b, const Matrix* X, int size) {
     int offset = static_cast<int>(tape.values.size());
     tape.records.push_back(Record{op, a, b, offset, size, X});
     tape.values.insert(tape.values.end(), size, 0.0);
     tape.grads.insert(tape.grads.end(), size, 0.0);
-    return Var{
+    return TapeVar{
         &tape,
         static_cast<int>(tape.records.size()) - 1
     };
@@ -74,26 +74,26 @@ static void forward_record(Tape& tape, int i) {
     }
 }
 
-static Var record_op(Tape& tape, Op op, int a, int b, const Matrix* X, int size) {
-    Var out = append_record(tape, op, a, b, X, size);
+static TapeVar record_op(Tape& tape, Op op, int a, int b, const Matrix* X, int size) {
+    TapeVar out = append_record(tape, op, a, b, X, size);
     forward_record(tape, out.index);
     return out;
 }
 
-Var input(Tape& tape, double x) {
-    Var v = append_record(tape, INPUT, -1, -1, nullptr, 1);
+TapeVar input(Tape& tape, double x) {
+    TapeVar v = append_record(tape, INPUT, -1, -1, nullptr, 1);
     tape.values[tape.records[v.index].offset] = x;
     return v;
 }
 
 // one record for the whole vector, so a vector operation can refer to all of it by a single input index
-Var input(Tape& tape, const Vector& x) {
-    Var v = append_record(tape, INPUT, -1, -1, nullptr, static_cast<int>(x.data.size()));
+TapeVar input(Tape& tape, const Vector& x) {
+    TapeVar v = append_record(tape, INPUT, -1, -1, nullptr, static_cast<int>(x.data.size()));
     std::copy(x.data.begin(), x.data.end(), tape.values.begin() + tape.records[v.index].offset);
     return v;
 }
 
-void set_input(const Var& v, const Vector& x) {
+void set_input(const TapeVar& v, const Vector& x) {
     const Record& r = v.tape->records[v.index];
     // only inputs may be overwritten
     assert(r.op == INPUT);
@@ -101,41 +101,41 @@ void set_input(const Var& v, const Vector& x) {
     std::copy(x.data.begin(), x.data.end(), v.tape->values.begin() + r.offset);
 }
 
-double value(const Var& v) {
+double value(const TapeVar& v) {
     const Record& r = v.tape->records[v.index];
     assert(r.size == 1);
     return v.tape->values[r.offset];
 }
 
-Var operator+(const Var& a, const Var& b) {
+TapeVar operator+(const TapeVar& a, const TapeVar& b) {
     assert(a.tape == b.tape);
     return record_op(*a.tape, ADD, a.index, b.index, nullptr, 1);
 }
 
-Var operator-(const Var& a, const Var& b) {
+TapeVar operator-(const TapeVar& a, const TapeVar& b) {
     assert(a.tape == b.tape);
     return record_op(*a.tape, SUB, a.index, b.index, nullptr, 1);
 }
 
-Var operator*(const Var& a, const Var& b) {
+TapeVar operator*(const TapeVar& a, const TapeVar& b) {
     assert(a.tape == b.tape);
     return record_op(*a.tape, MUL, a.index, b.index, nullptr, 1);
 }
 
-Var matvec(const Matrix& X, const Var& beta) {
+TapeVar matvec(const Matrix& X, const TapeVar& beta) {
     assert(beta.tape->records[beta.index].size == X.cols);
     return record_op(*beta.tape, MATVEC, beta.index, -1, &X, X.rows);
 }
 
-Var softplus(const Var& v) {
+TapeVar softplus(const TapeVar& v) {
     return record_op(*v.tape, SOFTPLUS, v.index, -1, nullptr, v.tape->records[v.index].size);
 }
 
-Var sum(const Var& v) {
+TapeVar sum(const TapeVar& v) {
     return record_op(*v.tape, SUM, v.index, -1, nullptr, 1);
 }
 
-Var dot(const Var& a, const Var& b) {
+TapeVar dot(const TapeVar& a, const TapeVar& b) {
     assert(a.tape == b.tape);
     assert(a.tape->records[a.index].size == a.tape->records[b.index].size);
     return record_op(*a.tape, DOT, a.index, b.index, nullptr, 1);
@@ -147,7 +147,7 @@ void forward(Tape& tape) {
     }
 }
 
-void backward(const Var& output) {
+void backward(const TapeVar& output) {
     Tape& tape = *output.tape;
     
     // a gradient is only defined for a scalar output
@@ -222,14 +222,14 @@ void backward(const Var& output) {
     }
 }
 
-double grad(const Var& v) {
+double grad(const TapeVar& v) {
     const Record& r = v.tape->records[v.index];
     assert(r.size == 1);
     return v.tape->grads[r.offset];
 }
 
 // every value recomputed in stored order, then backward (which zeros every gradient first)
-void replay(const Var& input_var, const Vector& x, const Var& output) {
+void replay(const TapeVar& input_var, const Vector& x, const TapeVar& output) {
     assert(input_var.tape == output.tape);
     set_input(input_var, x);
     forward(*output.tape);

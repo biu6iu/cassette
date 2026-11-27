@@ -30,26 +30,26 @@ struct Tape {
     std::vector<double> grads;
 };
 
-struct Var {
+struct TapeVar {
     Tape* tape;
     int index;  // position in tape->records
 };
 
-Var input(Tape& tape, double x);
-Var input(Tape& tape, const Vector& x);
-void set_input(const Var& v, const Vector& x);
-double value(const Var& v);
+TapeVar input(Tape& tape, double x);
+TapeVar input(Tape& tape, const Vector& x);
+void set_input(const TapeVar& v, const Vector& x);
+double value(const TapeVar& v);
 
-Var operator+(const Var& a, const Var& b);
-Var operator-(const Var& a, const Var& b);
-Var operator*(const Var& a, const Var& b);
-Var matvec(const Matrix& X, const Var& beta);
-Var softplus(const Var& v);
-Var sum(const Var& v);
-Var dot(const Var& a, const Var& b);
+TapeVar operator+(const TapeVar& a, const TapeVar& b);
+TapeVar operator-(const TapeVar& a, const TapeVar& b);
+TapeVar operator*(const TapeVar& a, const TapeVar& b);
+TapeVar matvec(const Matrix& X, const TapeVar& beta);
+TapeVar softplus(const TapeVar& v);
+TapeVar sum(const TapeVar& v);
+TapeVar dot(const TapeVar& a, const TapeVar& b);
 
 void forward(Tape& tape);
-void backward(const Var& output);
-double grad(const Var& v);
+void backward(const TapeVar& output);
+double grad(const TapeVar& v);
 
-void replay(const Var& input_var, const Vector& x, const Var& output);
+void replay(const TapeVar& input_var, const Vector& x, const TapeVar& output);
