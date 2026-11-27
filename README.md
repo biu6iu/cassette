@@ -142,5 +142,5 @@ A 95% confidence interval for each is obtained by the percentile bootstrap. The 
 ## Sources
 [what is automatic differentiation](https://huggingface.co/blog/andmholm/what-is-automatic-differentiation)  
 [Automatic differentiation in machine learning: a survey](https://arxiv.org/abs/1502.05767)  
-[A simple automatic derivative evaluation program](https://dl.acm.org/doi/10.1145/355586.364791)
+[A simple automatic derivative evaluation program](https://dl.acm.org/doi/10.1145/355586.364791)  
 [The Stan Math Library](https://arxiv.org/html/1509.07164v1#S12)
