@@ -127,16 +127,31 @@ A 95% confidence interval for each is obtained by the percentile bootstrap. The 
 ## Results
 
 
-## Requirements and how to reproduce
-
-
-## Project structure 
-
-
 ## Limitations
 
 
 ## Extensions
+
+
+## Requirements and how to reproduce
+
+You need a C++17 compiler (`c++`, for example Clang or GCC) and `make`. There are no other dependencies.
+
+```
+make test
+```
+
+This builds and runs every test and verification check. Each line prints `PASS` or `FAIL` (should all pass inshallah).
+
+## Project structure
+
+```
+src/         the two engines and the foundational vector and matrix types
+src/model/   the test problem: data generation, the log-posterior model, and its tape and graph versions
+tests/       unit tests and the verification checks (written with the help of Claude!)
+```
+
+See `src/README.md` for how the files depend on each other and how the tape and graph are laid out.
 
 
 ## Sources
