@@ -36,10 +36,10 @@ $$\nabla_\beta \log p(\beta \mid X, y) = X^{\top}\big(y - \sigma(X\beta)\big) - 
 
 ## The tape data structure
 
-A `Tape` is three flat arrays. Each `Record` is one operation - its `Op`, the indices of its input records (`a`, `b`, or -1), and the slice of `values` and `grads` it owns (`offset`, `size`). A `Var` is just a tape pointer plus a record index.
+A `Tape` is three flat arrays. Each `Record` is one operation - its `Op`, the indices of its input records (`a`, `b`, or -1), and the slice of `values` and `grads` it owns (`offset`, `size`). A `TapeVar` is just a tape pointer plus a record index.
 
 ```
-Var { Tape* tape; int index; } ──────┐
+TapeVar { Tape* tape; int index; } ──┐
                                      ▼
 records:  [ rec 0 ][ rec 1 ][ rec 2 ][ rec 3 ] ...
                                 │

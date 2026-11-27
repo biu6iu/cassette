@@ -14,27 +14,27 @@ double product(const Vector& x) {
 
 // Each gate expression records itself on a given tape, so the tape gradient and the
 // finite differences run the same code. Inputs are created first, so input j is record j.
-Var product_rule(Tape& tape, const Vector& x) {
-    Var a = input(tape, x.data[0]);
-    Var b = input(tape, x.data[1]);
+TapeVar product_rule(Tape& tape, const Vector& x) {
+    TapeVar a = input(tape, x.data[0]);
+    TapeVar b = input(tape, x.data[1]);
     return (a + b) * (a - b);
 }
 
-Var chain_rule(Tape& tape, const Vector& x) {
-    Var a = input(tape, x.data[0]);
-    Var u = a * a;
+TapeVar chain_rule(Tape& tape, const Vector& x) {
+    TapeVar a = input(tape, x.data[0]);
+    TapeVar u = a * a;
     return u * u;
 }
 
-Var branching(Tape& tape, const Vector& x) {
-    Var a = input(tape, x.data[0]);
-    Var b = input(tape, x.data[1]);
-    Var u = a * b;
+TapeVar branching(Tape& tape, const Vector& x) {
+    TapeVar a = input(tape, x.data[0]);
+    TapeVar b = input(tape, x.data[1]);
+    TapeVar u = a * b;
     return (u + a) * (u - b);
 }
 
-Var square_twice(Tape& tape, const Vector& x) {
-    Var a = input(tape, x.data[0]);
+TapeVar square_twice(Tape& tape, const Vector& x) {
+    TapeVar a = input(tape, x.data[0]);
     return a * a + a * a;
 }
 
@@ -82,10 +82,10 @@ double weighted_softplus_value(const Vector& v) {
     return total;
 }
 
-void check_against_finite_differences(const char* name, Var (*record)(Tape&, const Vector&),
+void check_against_finite_differences(const char* name, TapeVar (*record)(Tape&, const Vector&),
                                       double (*f)(const Vector&), const Vector& x) {
     Tape tape;
-    Var output = record(tape, x);
+    TapeVar output = record(tape, x);
     backward(output);
     for (int j = 0; j < static_cast<int>(x.data.size()); j++) {
         double estimate = central_difference(f, x, j, 1e-6);
@@ -101,8 +101,8 @@ int main() {
 
     // input: records the value and gives each input its own slot
     Tape tape;
-    Var x = input(tape, 3.0);
-    Var y = input(tape, -1.5);
+    TapeVar x = input(tape, 3.0);
+    TapeVar y = input(tape, -1.5);
     check_close("tape has one record per input", 2.0, tape.records.size(), 0.0);
     check_close("x reads back its value", 3.0, value(x), 0.0);
     check_close("y reads back its value", -1.5, value(y), 0.0);
@@ -114,7 +114,7 @@ int main() {
     // vector input: one record whose slice holds every element, on its own tape so the counts below stay simple
     Tape vector_tape;
     input(vector_tape, 1.0);
-    Var v = input(vector_tape, Vector{{4.0, -2.0, 0.5}});
+    TapeVar v = input(vector_tape, Vector{{4.0, -2.0, 0.5}});
     const Record v_record = vector_tape.records[v.index];
     check_close("vector input adds one record", 2.0, vector_tape.records.size(), 0.0);
     check_close("vector input record has the vector's size", 3.0, v_record.size, 0.0);
@@ -126,20 +126,20 @@ int main() {
         check_close("vector input gradients start at zero", 0.0, vector_tape.grads[v_record.offset + j], 0.0);
     }
     // a scalar recorded after the vector must start after the whole slice, not one past its start
-    Var w = input(vector_tape, 7.0);
+    TapeVar w = input(vector_tape, 7.0);
     check_close("scalar after vector starts after its slice", 4.0, vector_tape.records[w.index].offset, 0.0);
     check_close("scalar after vector reads back its value", 7.0, value(w), 0.0);
 
     // two tapes at once: recording on one leaves the other alone
     Tape other;
-    Var z = input(other, 8.0);
+    TapeVar z = input(other, 8.0);
     check_close("other tape has its own records", 1.0, other.records.size(), 0.0);
     check_close("first tape is unchanged", 2.0, tape.records.size(), 0.0);
     check_close("z reads from its own tape", 8.0, value(z), 0.0);
     check_close("x still reads from the first tape", 3.0, value(x), 0.0);
 
     // operator+: forward value and the record it appends
-    Var s = x + y;
+    TapeVar s = x + y;
     check_close("x + y", 1.5, value(s), 0.0);
     // a copy, because a reference would dangle once later operations grow tape.records
     Record r = tape.records[s.index];
@@ -152,20 +152,20 @@ int main() {
 
     // backward through ADD: gradients worked out by hand
     Tape g_tape;
-    Var a = input(g_tape, 2.0);
-    Var b = input(g_tape, 5.0);
-    Var a_plus_b = a + b;
+    TapeVar a = input(g_tape, 2.0);
+    TapeVar b = input(g_tape, 5.0);
+    TapeVar a_plus_b = a + b;
     backward(a_plus_b);
     check_close("d(a + b)/da = 1", 1.0, grad(a), 0.0);
     check_close("d(a + b)/db = 1", 1.0, grad(b), 0.0);
     check_close("output's own gradient is the seed 1", 1.0, grad(a_plus_b), 0.0);
 
-    Var twice = a + a;
+    TapeVar twice = a + a;
     backward(twice);
     check_close("d(a + a)/da = 2, both paths summed", 2.0, grad(a), 0.0);
     check_close("b is not in a + a, so its gradient is reset to 0", 0.0, grad(b), 0.0);
 
-    Var chained = (a + b) + a;
+    TapeVar chained = (a + b) + a;
     backward(chained);
     check_close("d((a + b) + a)/da = 2", 2.0, grad(a), 0.0);
     check_close("d((a + b) + a)/db = 1", 1.0, grad(b), 0.0);
@@ -173,25 +173,25 @@ int main() {
     check_close("a second backward gives the same gradient, not double", 2.0, grad(a), 0.0);
 
     // operator*: forward value and gradients by hand, with a = 2 and b = 5
-    Var product = a * b;
+    TapeVar product = a * b;
     check_close("a * b", 10.0, value(product), 0.0);
     backward(product);
     check_close("d(a * b)/da = b", 5.0, grad(a), 0.0);
     check_close("d(a * b)/db = a", 2.0, grad(b), 0.0);
 
-    Var square = a * a;
+    TapeVar square = a * a;
     backward(square);
     check_close("d(a * a)/da = 2a, both paths summed", 4.0, grad(a), 0.0);
 
     // binary operator-: the order of the inputs matters
-    Var difference = a - b;
+    TapeVar difference = a - b;
     check_close("a - b", -3.0, value(difference), 0.0);
     backward(difference);
     check_close("d(a - b)/da = 1", 1.0, grad(a), 0.0);
     check_close("d(a - b)/db = -1", -1.0, grad(b), 0.0);
 
     // both together: a * b - a
-    Var mixed = a * b - a;
+    TapeVar mixed = a * b - a;
     check_close("a * b - a", 8.0, value(mixed), 0.0);
     backward(mixed);
     check_close("d(a * b - a)/da = b - 1", 4.0, grad(a), 0.0);
@@ -202,8 +202,8 @@ int main() {
     X.data = {1, 2, 3,
               4, 5, 6};
     Tape matvec_tape;
-    Var beta = input(matvec_tape, Vector{{1.0, 2.0, 3.0}});
-    Var eta = matvec(X, beta);
+    TapeVar beta = input(matvec_tape, Vector{{1.0, 2.0, 3.0}});
+    TapeVar eta = matvec(X, beta);
     const Record eta_record = matvec_tape.records[eta.index];
     check_close("matvec records MATVEC", MATVEC, eta_record.op, 0.0);
     check_close("matvec records beta as input a", beta.index, eta_record.a, 0.0);
@@ -221,8 +221,8 @@ int main() {
     Matrix B = row_matrix(4, 5, 6);
     Vector beta_point{{1.0, 2.0, 3.0}};
     Tape two_matvecs_tape;
-    Var beta_var = input(two_matvecs_tape, beta_point);
-    Var out = matvec(A, beta_var) * matvec(B, beta_var);
+    TapeVar beta_var = input(two_matvecs_tape, beta_point);
+    TapeVar out = matvec(A, beta_var) * matvec(B, beta_var);
     backward(out);
     int beta_offset = two_matvecs_tape.records[beta_var.index].offset;
     check_close("matvec backward, component 0", 88.0, two_matvecs_tape.grads[beta_offset + 0], 0.0);
@@ -235,8 +235,8 @@ int main() {
 
     // softplus forward: stable at both extremes, where the naive formula gives inf or loses e^t entirely
     Tape softplus_tape;
-    Var t = input(softplus_tape, Vector{{0.0, 1000.0, -1000.0}});
-    Var s_of_t = softplus(t);
+    TapeVar t = input(softplus_tape, Vector{{0.0, 1000.0, -1000.0}});
+    TapeVar s_of_t = softplus(t);
     const Record s_record = softplus_tape.records[s_of_t.index];
     check_close("softplus records SOFTPLUS", SOFTPLUS, s_record.op, 0.0);
     check_close("softplus keeps its input's size", 3.0, s_record.size, 0.0);
@@ -253,7 +253,7 @@ int main() {
 
     Vector moderate{{0.3, -1.2, 2.0}};
     Tape moderate_tape;
-    Var m = input(moderate_tape, moderate);
+    TapeVar m = input(moderate_tape, moderate);
     backward(matvec(A, softplus(m)));
     int m_offset = moderate_tape.records[m.index].offset;
     for (int k = 0; k < 3; k++) {
@@ -263,8 +263,8 @@ int main() {
 
     // sum forward and backward: every element gets the output's gradient
     Tape sum_tape;
-    Var u = input(sum_tape, Vector{{1.0, 2.0, 3.5}});
-    Var total = sum(u);
+    TapeVar u = input(sum_tape, Vector{{1.0, 2.0, 3.5}});
+    TapeVar total = sum(u);
     check_close("sum records SUM", SUM, sum_tape.records[total.index].op, 0.0);
     check_close("sum: 1 + 2 + 3.5", 6.5, value(total), 0.0);
     backward(total);
@@ -275,7 +275,7 @@ int main() {
 
     // multi-row matvec backward: sum(X beta) has gradient X^T (1, 1), the column sums of X = (5, 7, 9)
     Tape column_sums_tape;
-    Var beta_rows = input(column_sums_tape, Vector{{1.0, 2.0, 3.0}});
+    TapeVar beta_rows = input(column_sums_tape, Vector{{1.0, 2.0, 3.0}});
     backward(sum(matvec(X, beta_rows)));
     int rows_offset = column_sums_tape.records[beta_rows.index].offset;
     check_close("multi-row matvec backward, column 0: 1 + 4", 5.0, column_sums_tape.grads[rows_offset + 0], 0.0);
@@ -284,9 +284,9 @@ int main() {
 
     // dot forward and backward: a_bar = b and b_bar = a
     Tape dot_tape;
-    Var p = input(dot_tape, Vector{{1.0, 2.0, 3.0}});
-    Var q = input(dot_tape, Vector{{4.0, -5.0, 6.0}});
-    Var pq = dot(p, q);
+    TapeVar p = input(dot_tape, Vector{{1.0, 2.0, 3.0}});
+    TapeVar q = input(dot_tape, Vector{{4.0, -5.0, 6.0}});
+    TapeVar pq = dot(p, q);
     check_close("dot records DOT", DOT, dot_tape.records[pq.index].op, 0.0);
     check_close("dot: 1*4 + 2*-5 + 3*6", 12.0, value(pq), 0.0);
     backward(pq);
@@ -299,8 +299,8 @@ int main() {
 
     // dot with itself: both backward lines add into the same slice, so the gradient of ||v||^2 is 2v
     Tape self_dot_tape;
-    Var same = input(self_dot_tape, Vector{{1.0, -2.0, 3.0}});
-    Var same_same = dot(same, same);
+    TapeVar same = input(self_dot_tape, Vector{{1.0, -2.0, 3.0}});
+    TapeVar same_same = dot(same, same);
     check_close("dot(same, same): 1 + 4 + 9", 14.0, value(same_same), 0.0);
     backward(same_same);
     int same_offset = self_dot_tape.records[same.index].offset;
@@ -310,8 +310,8 @@ int main() {
 
     // set_input: overwrites only the input's slice, and leaves results recorded from it untouched
     Tape set_tape;
-    Var set_beta = input(set_tape, Vector{{1.0, 2.0}});
-    Var set_sum = sum(set_beta);
+    TapeVar set_beta = input(set_tape, Vector{{1.0, 2.0}});
+    TapeVar set_sum = sum(set_beta);
     set_input(set_beta, Vector{{10.0, -4.0}});
     int set_offset = set_tape.records[set_beta.index].offset;
     check_close("set_input writes element 0", 10.0, set_tape.values[set_offset + 0], 0.0);
@@ -328,13 +328,13 @@ int main() {
     Vector first{{1.0, 2.0, 3.0}};
     Vector second{{-0.4, 0.9, 2.5}};
     Tape replayed;
-    Var replayed_beta = input(replayed, first);
-    Var replayed_out = sum(softplus(matvec(X, replayed_beta))) - dot(replayed_beta, replayed_beta);
+    TapeVar replayed_beta = input(replayed, first);
+    TapeVar replayed_out = sum(softplus(matvec(X, replayed_beta))) - dot(replayed_beta, replayed_beta);
     set_input(replayed_beta, second);
     forward(replayed);
     Tape fresh;
-    Var fresh_beta = input(fresh, second);
-    Var fresh_out = sum(softplus(matvec(X, fresh_beta))) - dot(fresh_beta, fresh_beta);
+    TapeVar fresh_beta = input(fresh, second);
+    TapeVar fresh_out = sum(softplus(matvec(X, fresh_beta))) - dot(fresh_beta, fresh_beta);
     check_close("forward after set_input equals a fresh recording exactly", value(fresh_out), value(replayed_out), 0.0);
 
     // replay: gradients equal a fresh recording's exactly, and replaying again carries nothing over
