@@ -350,6 +350,17 @@ int main() {
         check_close("replaying twice gives the same gradient, not double", fresh.grads[fresh_offset + j], replayed.grads[replayed_offset + j], 0.0);
     }
 
+    // clear: empties the tape, keeps its capacity, and the tape records correctly again
+    size_t values_capacity = replayed.values.capacity();
+    clear(replayed);
+    check_close("clear empties the records", 0.0, replayed.records.size(), 0.0);
+    check_close("clear empties the values", 0.0, replayed.values.size(), 0.0);
+    check_close("clear empties the grads", 0.0, replayed.grads.size(), 0.0);
+    check_close("clear keeps the values' memory", 1.0, replayed.values.capacity() == values_capacity, 0.0);
+    TapeVar again_beta = input(replayed, second);
+    TapeVar again_out = sum(softplus(matvec(X, again_beta))) - dot(again_beta, again_beta);
+    check_close("recording after clear equals a fresh recording exactly", value(fresh_out), value(again_out), 0.0);
+
     // Stage 2 gate: tape gradients against finite differences
     check_against_finite_differences("gate: product rule (a + b)(a - b)", product_rule, product_rule_value, Vector{{1.5, -0.7}});
     check_against_finite_differences("gate: chain rule (a^2)^2", chain_rule, chain_rule_value, Vector{{1.3}});
