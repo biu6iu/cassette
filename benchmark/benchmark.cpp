@@ -31,8 +31,16 @@ int main(int argc, char** argv) {
     }
 
     const char* names[] = {"graph", "graph reused", "tape", "tape reused"};
-    std::vector<Measurement> measurements = run_repetitions(c, beta0, grad_out, repetitions);
+    // tape rebuilt at beta0 is the reference, as in check 3
+    Vector reference{std::vector<double>(d, 0.0)};
+    run_once(c, TAPE, beta0, reference);
+    std::vector<Measurement> measurements = run_repetitions(c, beta0, reference, grad_out, repetitions);
     for (const Measurement& m : measurements) {
+        // a wrong gradient means the timed batch did not do the real computation, so its time means nothing
+        if (m.max_error > 1e-12) {
+            std::printf("rep %d, position %d, %s: gradient differs from the reference by %g: no timings produced\n", m.rep, m.position, names[m.condition], m.max_error);
+            return 1;
+        }
         // a short batch means timer noise could matter, so the run is invalid rather than reported
         if (m.batch_ns < min_batch_ns) {
             std::printf("rep %d, position %d, %s: batch took %lld ns, under the %lld ns minimum: no timings produced\n", m.rep, m.position, names[m.condition], m.batch_ns, min_batch_ns);

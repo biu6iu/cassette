@@ -4,6 +4,7 @@
 #include <chrono>
 #include <random>
 
+#include "check.h"
 #include "config.h"
 
 static const Condition all_conditions[] = {GRAPH, GRAPH_REUSED, TAPE, TAPE_REUSED};
@@ -47,7 +48,7 @@ int calibrate_k(Conditions& c, const Vector& beta, Vector& grad_out) {
 }
 
 // a new random order each repetition spreads slow drift, such as the processor heating up, over all four conditions
-std::vector<Measurement> run_repetitions(Conditions& c, const Vector& beta, Vector& grad_out, int r) {
+std::vector<Measurement> run_repetitions(Conditions& c, const Vector& beta, const Vector& reference, Vector& grad_out, int r) {
     for (Condition condition : all_conditions) {
         warm_up(c, condition, beta, grad_out);
     }
@@ -58,7 +59,9 @@ std::vector<Measurement> run_repetitions(Conditions& c, const Vector& beta, Vect
         std::shuffle(order.begin(), order.end(), rng);
         for (int position = 0; position < 4; position++) {
             long long batch_ns = time_batch(c, order[position], beta, grad_out, batch_k);
-            measurements.push_back({rep, position, order[position], batch_ns});
+            // checked outside the timed region, so it costs nothing in batch_ns
+            double max_error = max_relative_error(reference, grad_out);
+            measurements.push_back({rep, position, order[position], batch_ns, max_error});
         }
     }
     return measurements;
