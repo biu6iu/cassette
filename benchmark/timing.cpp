@@ -23,7 +23,7 @@ long long time_batch(Conditions& c, Condition condition, const Vector& beta, Vec
     return std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
 }
 
-// select K based on the smallest power of two whose batch lasts at least min_batch_ns for every condition
+// select K based on the smallest power of two whose batch lasts at least 2 * min_batch_ns for every condition
 int calibrate_k(Conditions& c, const Vector& beta, Vector& grad_out) {
     for (Condition condition : all_conditions) {
         warm_up(c, condition, beta, grad_out);
@@ -32,7 +32,8 @@ int calibrate_k(Conditions& c, const Vector& beta, Vector& grad_out) {
     while (true) {
         bool long_enough = true;
         for (Condition condition : all_conditions) {
-            if (time_batch(c, condition, beta, grad_out, k) < min_batch_ns) {
+            // double the floor so one fast batch among the R * 4 timed ones cannot fall under it and abort the run
+            if (time_batch(c, condition, beta, grad_out, k) < 2 * min_batch_ns) {
                 long_enough = false;
             }
         }
