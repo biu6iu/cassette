@@ -13,11 +13,7 @@ int main(int argc, char** argv) {
     Conditions c;
     setup_conditions(c, data, tau, sample_prior(d, tau, replay_seed));
 
-    // all three run even if one fails, so the output shows every problem at once
-    bool check_1 = check_closed_form(c, beta0);
-    bool check_2 = check_finite_differences(data, tau, beta0);
-    bool check_3 = check_conditions(c, beta0);
-    if (!(check_1 && check_2 && check_3)) {
+    if (!run_verification(c, data, tau, beta0)) {
         std::printf("verification failed: no timings produced\n");
         return 1;
     }
