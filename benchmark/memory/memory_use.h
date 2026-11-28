@@ -8,5 +8,8 @@ struct MemoryUse {
     long long peak_bytes;
 };
 
-// allocations and peak extra bytes during one run_once; warm the condition up first so this is a steady-state call
+// allocations and peak extra bytes during one run_once
 MemoryUse measure_call(Conditions& c, Condition condition, const Vector& beta, Vector& grad_out);
+
+// bytes the condition's recording keeps alive between calls
+long long retained_bytes(const Data& data, double tau, Condition condition, const Vector& record_point, const Vector& beta, Vector& grad_out);
