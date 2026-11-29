@@ -1,3 +1,5 @@
+#include <string>
+
 #include "allocator.h"
 #include "check.h"
 #include "conditions.h"
@@ -46,6 +48,13 @@ int main() {
     check_close("tape reused retains its recording", 1.0, retained[3] > 0 ? 1.0 : 0.0, 0.0);
     // both tapes record the same operations into empty vectors, so they must end up holding the same storage
     check_close("tape retains as much as tape reused", static_cast<double>(retained[3]), retained[2], 0.0);
+
+    // hand count from the models: inputs beta, y and c, then matvec, dot, softplus, sum, dot, mul, sub, sub
+    const char* names[] = {"graph", "graph reused", "tape", "tape reused"};
+    for (int i = 0; i < 4; i++) {
+        std::string label = std::string(names[i]) + " records 11 operations";
+        check_close(label.c_str(), 11.0, count_ops(data, tau, conditions[i], record_point), 0.0);
+    }
 
     return failure_count() == 0 ? 0 : 1;
 }
