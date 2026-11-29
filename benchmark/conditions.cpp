@@ -6,16 +6,22 @@
 #include "model/model_graph.h"
 #include "model/model_tape.h"
 
+void record_reused_tape(Conditions& c, const Vector& record_point) {
+    c.reused_tape_beta = input(c.reused_tape, record_point);
+    c.reused_tape_lp = tape_log_posterior(c.data->X, c.data->y, c.reused_tape_beta, c.tau);
+}
+
+void record_reused_graph(Conditions& c, const Vector& record_point) {
+    c.reused_graph_beta = input(record_point);
+    c.reused_graph_lp = graph_log_posterior(c.data->X, c.data->y, c.reused_graph_beta, c.tau);
+    c.reused_graph_order = topological_order(c.reused_graph_lp);
+}
+
 void setup_conditions(Conditions& c, const Data& data, double tau, const Vector& record_point) {
     c.data = &data;
     c.tau = tau;
-
-    c.reused_tape_beta = input(c.reused_tape, record_point);
-    c.reused_tape_lp = tape_log_posterior(data.X, data.y, c.reused_tape_beta, tau);
-
-    c.reused_graph_beta = input(record_point);
-    c.reused_graph_lp = graph_log_posterior(data.X, data.y, c.reused_graph_beta, tau);
-    c.reused_graph_order = topological_order(c.reused_graph_lp);
+    record_reused_tape(c, record_point);
+    record_reused_graph(c, record_point);
 }
 
 static void copy_tape_gradient(const TapeVar& beta, Vector& grad_out) {

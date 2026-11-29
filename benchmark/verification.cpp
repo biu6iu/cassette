@@ -62,3 +62,10 @@ bool check_conditions(Conditions& c, const Vector& beta0) {
     }
     return passed;
 }
+
+bool run_verification(Conditions& c, const Data& data, double tau, const Vector& beta0) {
+    bool check_1 = check_closed_form(c, beta0);
+    bool check_2 = check_finite_differences(data, tau, beta0);
+    bool check_3 = check_conditions(c, beta0);
+    return check_1 && check_2 && check_3;
+}
