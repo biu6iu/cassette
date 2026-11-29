@@ -13,3 +13,6 @@ MemoryUse measure_call(Conditions& c, Condition condition, const Vector& beta, V
 
 // bytes the condition's recording keeps alive between calls
 long long retained_bytes(const Data& data, double tau, Condition condition, const Vector& record_point, const Vector& beta, Vector& grad_out);
+
+// length of the recording one evaluation runs over: tape records or graph nodes, inputs included
+int count_ops(const Data& data, double tau, Condition condition, const Vector& record_point);

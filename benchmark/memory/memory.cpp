@@ -23,7 +23,17 @@ int main() {
     Vector grad_out{std::vector<double>(d, 0.0)};
     const char* names[] = {"graph", "graph reused", "tape", "tape reused"};
     Condition conditions[] = {GRAPH, GRAPH_REUSED, TAPE, TAPE_REUSED};
-    std::printf("condition, allocs, peak_bytes, retained_bytes\n");
+    int ops[4];
+    for (Condition condition : conditions) {
+        ops[condition] = count_ops(data, tau, condition, record_point);
+    }
+    // both engines must record the same computation, or comparing their times is unfair
+    if (ops[GRAPH] != ops[GRAPH_REUSED] || ops[GRAPH] != ops[TAPE] || ops[GRAPH] != ops[TAPE_REUSED]) {
+        std::printf("operation counts differ (%d, %d, %d, %d): no memory measurements produced\n", ops[GRAPH], ops[GRAPH_REUSED], ops[TAPE], ops[TAPE_REUSED]);
+        return 1;
+    }
+
+    std::printf("condition, allocs, peak_bytes, retained_bytes, ops\n");
     for (Condition condition : conditions) {
         warm_up(c, condition, beta0, grad_out);
         MemoryUse use = measure_call(c, condition, beta0, grad_out);
@@ -33,7 +43,7 @@ int main() {
             return 1;
         }
         long long retained = retained_bytes(data, tau, condition, record_point, beta0, grad_out);
-        std::printf("%s, %lld, %lld, %lld\n", names[condition], use.allocs, use.peak_bytes, retained);
+        std::printf("%s, %lld, %lld, %lld, %d\n", names[condition], use.allocs, use.peak_bytes, retained, ops[condition]);
     }
     return 0;
 }

@@ -1,6 +1,7 @@
 #include "memory_use.h"
 
 #include "allocator.h"
+#include "model/model_graph.h"
 
 MemoryUse measure_call(Conditions& c, Condition condition, const Vector& beta, Vector& grad_out) {
     long long live_before = live_bytes;
@@ -31,4 +32,29 @@ long long retained_bytes(const Data& data, double tau, Condition condition, cons
             break;
     }
     return live_bytes - live_before;
+}
+
+int count_ops(const Data& data, double tau, Condition condition, const Vector& record_point) {
+    Conditions fresh;
+    fresh.data = &data;
+    fresh.tau = tau;
+    switch (condition) {
+        case GRAPH: {
+            // run_once throws its graph away, so build the same one here to count it
+            GraphVar lp = graph_log_posterior(data.X, data.y, input(record_point), tau);
+            return static_cast<int>(topological_order(lp).size());
+        }
+        case GRAPH_REUSED:
+            record_reused_graph(fresh, record_point);
+            return static_cast<int>(fresh.reused_graph_order.size());
+        case TAPE: {
+            Vector grad_out{std::vector<double>(record_point.data.size(), 0.0)};
+            run_once(fresh, TAPE, record_point, grad_out);
+            return static_cast<int>(fresh.tape.records.size());
+        }
+        case TAPE_REUSED:
+            record_reused_tape(fresh, record_point);
+            return static_cast<int>(fresh.reused_tape.records.size());
+    }
+    return -1;
 }
