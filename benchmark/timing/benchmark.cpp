@@ -3,11 +3,27 @@
 
 #include "conditions.h"
 #include "config.h"
+#include "metadata.h"
 #include "model/data_gen.h"
 #include "timing.h"
 #include "verification.h"
 
 int main(int argc, char** argv) {
+    if (argc != 2) {
+        std::printf("usage: ./build/benchmark <output.csv> or ./build/benchmark --calibrate\n");
+        return 1;
+    }
+    bool calibrate = std::strcmp(argv[1], "--calibrate") == 0;
+    const char* csv_path = argv[1];
+    
+    // check if path already exists
+    std::FILE* existing = calibrate ? nullptr : std::fopen(csv_path, "r");
+    if (existing != nullptr) {
+        std::fclose(existing);
+        std::printf("%s already exists: move it before running again\n", csv_path);
+        return 1;
+    }
+
     Data data = generate_data(n, d, tau, data_seed);
     Vector beta0 = sample_prior(d, tau, beta0_seed);
     Conditions c;
@@ -21,13 +37,13 @@ int main(int argc, char** argv) {
 
     Vector grad_out{std::vector<double>(d, 0.0)};
     // run once to calibrate K
-    if (argc > 1 && std::strcmp(argv[1], "--calibrate") == 0) {
+    if (calibrate) {
         std::printf("calibrated K = %d (copy into batch_k in src/config.h)\n", calibrate_k(c, beta0, grad_out));
         return 0;
     }
 
-    const char* names[] = {"graph", "graph reused", "tape", "tape reused"};
-    // tape rebuilt at beta0 is the reference, as in check 3
+    const char* names[] = {"graph", "graph_reused", "tape", "tape_reused"};
+    // tape rebuilt at beta0 is the reference
     Vector reference{std::vector<double>(d, 0.0)};
     run_once(c, TAPE, beta0, reference);
     std::vector<Measurement> measurements = run_repetitions(c, beta0, reference, grad_out, repetitions);
@@ -43,6 +59,20 @@ int main(int argc, char** argv) {
             return 1;
         }
     }
+
+    // "wx" fails rather than replace a file that appeared during the run
+    std::FILE* csv = std::fopen(csv_path, "wx");
+    if (csv == nullptr) {
+        std::printf("could not create %s: no timings written\n", csv_path);
+        return 1;
+    }
+    write_metadata(csv);
+    std::fprintf(csv, "rep,position,condition,batch_ns,max_error\n");
+    for (const Measurement& m : measurements) {
+        std::fprintf(csv, "%d,%d,%s,%lld,%.17g\n", m.rep, m.position, names[m.condition], m.batch_ns, m.max_error);
+    }
+    std::fclose(csv);
+    std::printf("wrote %s\n", csv_path);
 
     for (int condition = 0; condition < 4; condition++) {
         long long fastest = -1;

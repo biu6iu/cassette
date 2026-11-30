@@ -1,7 +1,14 @@
 CXX = c++
 CXXFLAGS = -std=c++17 -Wall -Wextra
-# the timed program is optimised; the tests are not, so they stay quick to build and easy to debug
-BENCHFLAGS = $(CXXFLAGS) -O2
+
+# NDEBUG switches off the asserts, which slowed the tape more than the graph and so biased H3
+BENCHFLAGS = $(CXXFLAGS) -O2 -DNDEBUG
+
+GIT_DIRTY := $(shell git status --porcelain --untracked-files=no | grep -q . && echo yes || echo no)
+METAFLAGS = -DGIT_COMMIT='"$(shell git rev-parse HEAD)"' -DGIT_DIRTY='"$(GIT_DIRTY)"' \
+	-DMACHINE='"$(shell sysctl -n machdep.cpu.brand_string), $(shell sysctl -n hw.memsize) bytes"' \
+	-DOS_VERSION='"$(shell sw_vers -productName) $(shell sw_vers -productVersion)"' \
+	-DBUILD_FLAGS='"$(BENCHFLAGS)"'
 
 .PHONY: test benchmark memory
 
@@ -73,16 +80,18 @@ build/test_memory_use: tests/test_memory_use.cpp benchmark/memory/memory_use.cpp
 	$(CXX) $(CXXFLAGS) -Isrc -Itests -Ibenchmark -Ibenchmark/timing -Ibenchmark/memory -o $@ tests/test_memory_use.cpp benchmark/memory/memory_use.cpp benchmark/memory/allocator.cpp benchmark/timing/timing.cpp benchmark/conditions.cpp tests/check.cpp src/model/data_gen.cpp src/model/model.cpp src/model/model_tape.cpp src/tape.cpp src/model/model_graph.cpp src/graph.cpp src/linalg.cpp
 
 benchmark: build/benchmark
-	./build/benchmark
+	mkdir -p data/raw
+	./build/benchmark data/raw/timing.csv
 
-build/benchmark: benchmark/timing/benchmark.cpp benchmark/timing/timing.cpp benchmark/timing/timing.h benchmark/verification.cpp benchmark/verification.h benchmark/conditions.cpp benchmark/conditions.h src/config.h tests/check.cpp tests/check.h tests/finite_difference.cpp tests/finite_difference.h src/model/data_gen.cpp src/model/data_gen.h src/model/model.cpp src/model/model.h src/model/model_tape.cpp src/model/model_tape.h src/tape.cpp src/tape.h src/model/model_graph.cpp src/model/model_graph.h src/graph.cpp src/graph.h src/linalg.cpp src/linalg.h
+build/benchmark: Makefile benchmark/timing/benchmark.cpp benchmark/metadata.cpp benchmark/metadata.h benchmark/timing/timing.cpp benchmark/timing/timing.h benchmark/verification.cpp benchmark/verification.h benchmark/conditions.cpp benchmark/conditions.h src/config.h tests/check.cpp tests/check.h tests/finite_difference.cpp tests/finite_difference.h src/model/data_gen.cpp src/model/data_gen.h src/model/model.cpp src/model/model.h src/model/model_tape.cpp src/model/model_tape.h src/tape.cpp src/tape.h src/model/model_graph.cpp src/model/model_graph.h src/graph.cpp src/graph.h src/linalg.cpp src/linalg.h
 	mkdir -p build
-	$(CXX) $(BENCHFLAGS) -Isrc -Itests -Ibenchmark -Ibenchmark/timing -Ibenchmark/memory -o $@ benchmark/timing/benchmark.cpp benchmark/timing/timing.cpp benchmark/verification.cpp benchmark/conditions.cpp tests/check.cpp tests/finite_difference.cpp src/model/data_gen.cpp src/model/model.cpp src/model/model_tape.cpp src/tape.cpp src/model/model_graph.cpp src/graph.cpp src/linalg.cpp
+	$(CXX) $(BENCHFLAGS) $(METAFLAGS) -Isrc -Itests -Ibenchmark -Ibenchmark/timing -Ibenchmark/memory -o $@ benchmark/timing/benchmark.cpp benchmark/metadata.cpp benchmark/timing/timing.cpp benchmark/verification.cpp benchmark/conditions.cpp tests/check.cpp tests/finite_difference.cpp src/model/data_gen.cpp src/model/model.cpp src/model/model_tape.cpp src/tape.cpp src/model/model_graph.cpp src/graph.cpp src/linalg.cpp
 
 memory: build/memory
-	./build/memory
+	mkdir -p data/raw
+	./build/memory data/raw/memory.csv
 
 # built with the same flags as the timed benchmark so it measures the same code; the Makefile is a prerequisite so a flag change rebuilds it
-build/memory: Makefile benchmark/memory/memory.cpp benchmark/memory/memory_use.cpp benchmark/memory/memory_use.h benchmark/memory/allocator.cpp benchmark/memory/allocator.h benchmark/timing/timing.cpp benchmark/timing/timing.h benchmark/verification.cpp benchmark/verification.h benchmark/conditions.cpp benchmark/conditions.h src/config.h tests/check.cpp tests/check.h tests/finite_difference.cpp tests/finite_difference.h src/model/data_gen.cpp src/model/data_gen.h src/model/model.cpp src/model/model.h src/model/model_tape.cpp src/model/model_tape.h src/tape.cpp src/tape.h src/model/model_graph.cpp src/model/model_graph.h src/graph.cpp src/graph.h src/linalg.cpp src/linalg.h
+build/memory: Makefile benchmark/memory/memory.cpp benchmark/metadata.cpp benchmark/metadata.h benchmark/memory/memory_use.cpp benchmark/memory/memory_use.h benchmark/memory/allocator.cpp benchmark/memory/allocator.h benchmark/timing/timing.cpp benchmark/timing/timing.h benchmark/verification.cpp benchmark/verification.h benchmark/conditions.cpp benchmark/conditions.h src/config.h tests/check.cpp tests/check.h tests/finite_difference.cpp tests/finite_difference.h src/model/data_gen.cpp src/model/data_gen.h src/model/model.cpp src/model/model.h src/model/model_tape.cpp src/model/model_tape.h src/tape.cpp src/tape.h src/model/model_graph.cpp src/model/model_graph.h src/graph.cpp src/graph.h src/linalg.cpp src/linalg.h
 	mkdir -p build
-	$(CXX) $(BENCHFLAGS) -Isrc -Itests -Ibenchmark -Ibenchmark/timing -Ibenchmark/memory -o $@ benchmark/memory/memory.cpp benchmark/memory/memory_use.cpp benchmark/memory/allocator.cpp benchmark/timing/timing.cpp benchmark/verification.cpp benchmark/conditions.cpp tests/check.cpp tests/finite_difference.cpp src/model/data_gen.cpp src/model/model.cpp src/model/model_tape.cpp src/tape.cpp src/model/model_graph.cpp src/graph.cpp src/linalg.cpp
+	$(CXX) $(BENCHFLAGS) $(METAFLAGS) -Isrc -Itests -Ibenchmark -Ibenchmark/timing -Ibenchmark/memory -o $@ benchmark/memory/memory.cpp benchmark/metadata.cpp benchmark/memory/memory_use.cpp benchmark/memory/allocator.cpp benchmark/timing/timing.cpp benchmark/verification.cpp benchmark/conditions.cpp tests/check.cpp tests/finite_difference.cpp src/model/data_gen.cpp src/model/model.cpp src/model/model_tape.cpp src/tape.cpp src/model/model_graph.cpp src/graph.cpp src/linalg.cpp
