@@ -3,6 +3,7 @@ CXXFLAGS = -std=c++17 -Wall -Wextra
 
 # NDEBUG switches off the asserts, which slowed the tape more than the graph and so biased H3
 BENCHFLAGS = $(CXXFLAGS) -O2 -DNDEBUG
+PYTHON = .venv/bin/python
 
 GIT_DIRTY := $(shell git status --porcelain --untracked-files=no | grep -q . && echo yes || echo no)
 METAFLAGS = -DGIT_COMMIT='"$(shell git rev-parse HEAD)"' -DGIT_DIRTY='"$(GIT_DIRTY)"' \
@@ -10,7 +11,7 @@ METAFLAGS = -DGIT_COMMIT='"$(shell git rev-parse HEAD)"' -DGIT_DIRTY='"$(GIT_DIR
 	-DOS_VERSION='"$(shell sw_vers -productName) $(shell sw_vers -productVersion)"' \
 	-DBUILD_FLAGS='"$(BENCHFLAGS)"'
 
-.PHONY: test benchmark memory analysis
+.PHONY: test benchmark memory analysis results
 
 test: build/test_linalg build/test_tape build/test_data_gen build/test_model build/test_model_tape build/verify_replay build/test_graph build/test_model_graph build/verify_graph_replay build/test_check build/test_allocator build/test_memory_use build/test_bootstrap
 	./build/test_linalg
@@ -107,3 +108,10 @@ analysis: build/analysis
 build/analysis: analysis/analysis.cpp analysis/bootstrap.cpp analysis/bootstrap.h analysis/statistics.cpp analysis/statistics.h analysis/timing_csv.cpp analysis/timing_csv.h src/config.h
 	mkdir -p build
 	$(CXX) $(BENCHFLAGS) -Isrc -Ianalysis -o $@ analysis/analysis.cpp analysis/bootstrap.cpp analysis/statistics.cpp analysis/timing_csv.cpp
+
+# -B rebuilds even when no source changed, so the commit in every header is the one checked out now
+results:
+	$(MAKE) -B build/benchmark build/memory build/analysis
+	$(MAKE) benchmark memory analysis
+	$(PYTHON) analysis/tables.py data/raw results
+	$(PYTHON) analysis/plots.py results
