@@ -29,7 +29,8 @@ int main(int argc, char** argv) {
     Conditions c;
     setup_conditions(c, data, tau, sample_prior(d, tau, replay_seed));
 
-    if (!run_verification(c, data, tau, beta0)) {
+    std::vector<VerificationRow> verification;
+    if (!run_verification(c, data, tau, beta0, verification)) {
         std::printf("verification failed: no timings produced\n");
         return 1;
     }

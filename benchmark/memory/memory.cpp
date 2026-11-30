@@ -28,7 +28,8 @@ int main(int argc, char** argv) {
     Conditions c;
     setup_conditions(c, data, tau, record_point);
 
-    if (!run_verification(c, data, tau, beta0)) {
+    std::vector<VerificationRow> verification;
+    if (!run_verification(c, data, tau, beta0, verification)) {
         std::printf("verification failed: no memory measurements produced\n");
         return 1;
     }
