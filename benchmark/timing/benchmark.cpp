@@ -49,7 +49,7 @@ int main(int argc, char** argv) {
     std::vector<Measurement> measurements = run_repetitions(c, beta0, reference, grad_out, repetitions);
     for (const Measurement& m : measurements) {
         // a wrong gradient means the timed batch did not do the real computation, so its time means nothing
-        if (m.max_error > 1e-12) {
+        if (!(m.max_error <= 1e-12)) {
             std::printf("rep %d, position %d, %s: gradient differs from the reference by %g: no timings produced\n", m.rep, m.position, names[m.condition], m.max_error);
             return 1;
         }

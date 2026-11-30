@@ -1,3 +1,5 @@
+#include <cmath>
+
 #include "check.h"
 
 int main() {
@@ -9,6 +11,8 @@ int main() {
     // a 0.01 miss on a 0.001 component is 10x on its own, but small next to the 4
     check_close("max_relative_error ignores a near-zero component's own scale", 0.0025,
                 max_relative_error(Vector{{0.001, 4.0}}, Vector{{0.011, 4.0}}), 1e-12);
+    check_close("max_relative_error of a NaN gradient is NaN", 1.0,
+                std::isnan(max_relative_error(Vector{{3.0, -4.0}}, Vector{{3.0, NAN}})) ? 1.0 : 0.0, 0.0);
 
     return failure_count() == 0 ? 0 : 1;
 }
