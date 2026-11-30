@@ -35,7 +35,12 @@ double max_relative_error(const Vector& expected, const Vector& actual) {
     double max_difference = 0.0;
     double max_expected = 0.0;
     for (size_t i = 0; i < expected.data.size(); i++) {
-        max_difference = std::fmax(max_difference, std::fabs(actual.data[i] - expected.data[i]));
+        double difference = std::fabs(actual.data[i] - expected.data[i]);
+        // fmax skips NaN, so without this a NaN gradient would score an error of 0
+        if (std::isnan(difference)) {
+            return difference;
+        }
+        max_difference = std::fmax(max_difference, difference);
         max_expected = std::fmax(max_expected, std::fabs(expected.data[i]));
     }
     return max_difference / max_expected;

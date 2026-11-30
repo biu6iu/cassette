@@ -14,7 +14,7 @@ $$\nabla_\beta \log p(\beta \mid X, y) = X^{\top}\big(y - \sigma(X\beta)\big) - 
 
 ```
                  ┌──────────┐
-                 │ config.h │   (included by the checks and, later, the benchmark)
+                 │ config.h │   (included by the checks, the benchmark and the analysis)
                  └──────────┘
 
    test problem (model/)                     engine

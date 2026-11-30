@@ -19,3 +19,7 @@ const long long min_batch_ns = 10000000;
 const int batch_k = 512;
 const int repetitions = 30;
 const std::uint64_t shuffle_seed = 20261127;
+
+// analysis
+const int bootstrap_replicates = 10000;
+const std::uint64_t bootstrap_seed = 20261128;
