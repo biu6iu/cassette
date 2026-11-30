@@ -8,20 +8,29 @@
 #include "timing.h"
 #include "verification.h"
 
+static bool file_exists(const char* path) {
+    std::FILE* file = std::fopen(path, "r");
+    if (file == nullptr) {
+        return false;
+    }
+    std::fclose(file);
+    return true;
+}
+
 int main(int argc, char** argv) {
-    if (argc != 2) {
-        std::printf("usage: ./build/benchmark <output.csv> or ./build/benchmark --calibrate\n");
+    bool calibrate = argc == 2 && std::strcmp(argv[1], "--calibrate") == 0;
+    if (!calibrate && argc != 3) {
+        std::printf("usage: ./build/benchmark <timing.csv> <verification.csv> or ./build/benchmark --calibrate\n");
         return 1;
     }
-    bool calibrate = std::strcmp(argv[1], "--calibrate") == 0;
-    const char* csv_path = argv[1];
-    
-    // check if path already exists
-    std::FILE* existing = calibrate ? nullptr : std::fopen(csv_path, "r");
-    if (existing != nullptr) {
-        std::fclose(existing);
-        std::printf("%s already exists: move it before running again\n", csv_path);
-        return 1;
+    const char* csv_path = calibrate ? nullptr : argv[1];
+    const char* verification_path = calibrate ? nullptr : argv[2];
+
+    for (const char* path : {csv_path, verification_path}) {
+        if (path != nullptr && file_exists(path)) {
+            std::printf("%s already exists: move it before running again\n", path);
+            return 1;
+        }
     }
 
     Data data = generate_data(n, d, tau, data_seed);
@@ -30,7 +39,23 @@ int main(int argc, char** argv) {
     setup_conditions(c, data, tau, sample_prior(d, tau, replay_seed));
 
     std::vector<VerificationRow> verification;
-    if (!run_verification(c, data, tau, beta0, verification)) {
+    bool verified = run_verification(c, data, tau, beta0, verification);
+    // written before the gate decides, so a failed check is on record too
+    if (!calibrate) {
+        std::FILE* out = std::fopen(verification_path, "wx");
+        if (out == nullptr) {
+            std::printf("could not create %s\n", verification_path);
+            return 1;
+        }
+        write_metadata(out);
+        std::fprintf(out, "check,conditions,error,tolerance,passed\n");
+        for (const VerificationRow& row : verification) {
+            std::fprintf(out, "%s,%s,%.17g,%g,%s\n", row.check.c_str(), row.conditions.c_str(), row.error, row.tolerance, row.passed ? "yes" : "no");
+        }
+        std::fclose(out);
+        std::printf("wrote %s\n", verification_path);
+    }
+    if (!verified) {
         std::printf("verification failed: no timings produced\n");
         return 1;
     }

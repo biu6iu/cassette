@@ -85,7 +85,7 @@ build/test_bootstrap: tests/test_bootstrap.cpp analysis/bootstrap.cpp analysis/b
 
 benchmark: build/benchmark
 	mkdir -p data/raw
-	./build/benchmark data/raw/timing.csv
+	./build/benchmark data/raw/timing.csv data/raw/verification.csv
 
 build/benchmark: Makefile benchmark/timing/benchmark.cpp benchmark/metadata.cpp benchmark/metadata.h benchmark/timing/timing.cpp benchmark/timing/timing.h benchmark/verification.cpp benchmark/verification.h benchmark/conditions.cpp benchmark/conditions.h src/config.h tests/check.cpp tests/check.h tests/finite_difference.cpp tests/finite_difference.h src/model/data_gen.cpp src/model/data_gen.h src/model/model.cpp src/model/model.h src/model/model_tape.cpp src/model/model_tape.h src/tape.cpp src/tape.h src/model/model_graph.cpp src/model/model_graph.h src/graph.cpp src/graph.h src/linalg.cpp src/linalg.h
 	mkdir -p build
