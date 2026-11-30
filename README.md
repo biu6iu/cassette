@@ -145,7 +145,7 @@ python3 -m venv .venv
 Then:
 
 ```
-make test       # every unit test and verification check; each line prints PASS or FAIL (should all pass inshallah)
+make test       # every unit test and verification check. each line prints PASS or FAIL (should all pass inshallah)
 make results    # rebuild, verify, time, measure memory, bootstrap, then write the tables and figures
 ```
 
@@ -158,12 +158,12 @@ The run records the machine, compiler, flags, seeds, n, d, R and Git commit at t
 ```
 src/                  the two engines and the foundational vector and matrix types
 src/model/            the test problem: data generation, the log-posterior model, and its tape and graph versions
-tests/                unit tests and the verification checks (written with the help of Claude!)
+tests/                unit tests and the verification checks (written with the help of Claude)
 benchmark/            the verification gate, the four conditions, and the metadata header shared by both programs
 benchmark/timing/     the timed benchmark: batching, repetition and randomised order
-benchmark/memory/     the counting allocator and memory measurement (never linked into the timed program)
-analysis/             the bootstrap (C++), and the tables and figures (Python)
-data/raw/             raw CSV files from the benchmark (never edited)
+benchmark/memory/     the counting allocator and memory measurement 
+analysis/             the bootstrap, the tables and the figures (also written with the help of Claude lol)
+data/raw/             raw CSV files from the benchmark 
 results/              generated tables and figures
 ```
 
@@ -175,3 +175,4 @@ See `src/README.md` for how the files depend on each other and how the tape and 
 [Automatic differentiation in machine learning: a survey](https://arxiv.org/abs/1502.05767)  
 [A simple automatic derivative evaluation program](https://dl.acm.org/doi/10.1145/355586.364791)  
 [The Stan Math Library](https://arxiv.org/html/1509.07164v1#S12)
+[Karpathy's Micrograd](https://github.com/karpathy/micrograd)
