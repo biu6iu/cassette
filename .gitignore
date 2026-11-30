@@ -3,3 +3,4 @@ build/
 # private info :D
 docs/
 .venv/
+__pycache__/

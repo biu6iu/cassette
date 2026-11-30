@@ -104,10 +104,10 @@ Every condition must pass three checks before it is timed. Define the relative e
 $$\varepsilon(g, g_{\text{ref}}) = \frac{\lVert g - g_{\text{ref}} \rVert_\infty}{\lVert g_{\text{ref}} \rVert_\infty}.$$
 
 1. **Closed form:** the engine's gradient has $\varepsilon < 10^{-10}$ against the closed-form gradient, in double precision.
-2. **Central finite differences:** the closed-form gradient has $\varepsilon < 10^{-6}$ against $\big[f(\beta + h e_j) - f(\beta - h e_j)\big]/(2h)$ with $h = 10^{-6}$, where $e_j$ is the $j$-th standard basis vector. This checks the closed-form code itself.
-3. **Across conditions:** all four conditions agree to within $10^{-12}$.
+2. **Central finite differences:** the closed-form gradient and each condition's gradient have $\varepsilon < 10^{-6}$ against $\big[f(\beta + h e_j) - f(\beta - h e_j)\big]/(2h)$ with $h = 10^{-6}$, where $e_j$ is the $j$-th standard basis vector. This checks the closed-form code itself.
+3. **Across conditions:** every pair of the four conditions agrees to within $10^{-12}$.
 
-The benchmark script runs these checks first and refuses to produce timings if any fails.
+The benchmark runs these checks first, writes every error to `data/raw/verification.csv`, and refuses to produce timings if any check fails.
 
 #### Measurement protocol
 
@@ -123,7 +123,7 @@ $$I = \frac{S_{\text{graph reuse}}}{S_{\text{tape reuse}}} = \frac{\hat{M}_{\tex
 
 - the layout speedup with both representations reused, $S_{\text{tape/graph}} = \hat{M}_{\text{graph reuse}} / \hat{M}_{\text{tape reuse}}$ (H3).
 
-A 95% confidence interval for each is obtained by the percentile bootstrap. The 30 measurements of each condition are resampled with replacement, the quantity is recomputed from the new medians (all four conditions are resampled together for $I$), and this is repeated 10,000 times, taking the 2.5th and 97.5th percentiles.
+A 95% confidence interval for each is obtained by the percentile bootstrap. The 30 measurements of each condition are resampled with replacement, the quantity is recomputed from the new medians (every quantity, including $I$, comes from the same resample of all four conditions), and this is repeated 10,000 times, taking the 2.5th and 97.5th percentiles. A hypothesis is supported if its interval lies entirely above 1, and not supported if the interval includes or falls below 1; H1 needs both reuse speedups.
 ## Results
 
 
@@ -135,23 +135,39 @@ A 95% confidence interval for each is obtained by the percentile bootstrap. The 
 
 ## Requirements and how to reproduce
 
-You need a C++17 compiler (`c++`, for example Clang or GCC) and `make`. There are no other dependencies.
+You need a C++17 compiler (`c++`, for example Clang or GCC), `make`, and Python 3 for the tables and figures. Set up the Python environment once:
 
 ```
-make test
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
 ```
 
-This builds and runs every test and verification check. Each line prints `PASS` or `FAIL` (should all pass inshallah).
+Then:
+
+```
+make test       # every unit test and verification check; each line prints PASS or FAIL (should all pass inshallah)
+make results    # rebuild, verify, time, measure memory, bootstrap, then write the tables and figures
+```
+
+`make results` writes the raw measurements to `data/raw/` and everything derived from them to `results/`. Raw files are never overwritten, so move the old ones out of `data/raw/` before running it again. For a clean run, commit first (every file records the commit and whether the code had uncommitted changes), plug the laptop in and close other programs. `./build/benchmark --calibrate` reports the batch size K to put in `src/config.h`.
+
+The run records the machine, compiler, flags, seeds, n, d, R and Git commit at the top of every raw file, and every table and figure states them.
 
 ## Project structure
 
 ```
-src/         the two engines and the foundational vector and matrix types
-src/model/   the test problem: data generation, the log-posterior model, and its tape and graph versions
-tests/       unit tests and the verification checks (written with the help of Claude!)
+src/                  the two engines and the foundational vector and matrix types
+src/model/            the test problem: data generation, the log-posterior model, and its tape and graph versions
+tests/                unit tests and the verification checks (written with the help of Claude!)
+benchmark/            the verification gate, the four conditions, and the metadata header shared by both programs
+benchmark/timing/     the timed benchmark: batching, repetition and randomised order
+benchmark/memory/     the counting allocator and memory measurement (never linked into the timed program)
+analysis/             the bootstrap (C++), and the tables and figures (Python)
+data/raw/             raw CSV files from the benchmark (never edited)
+results/              generated tables and figures
 ```
 
-See `src/README.md` for how the files depend on each other and how the tape and graph are laid out.
+See `src/README.md` for how the files depend on each other and how the tape and graph are laid out, `benchmark/README.md` for the measurement protocol, and `analysis/README.md` for how the results are computed.
 
 
 ## Sources
