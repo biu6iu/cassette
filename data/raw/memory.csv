@@ -1,0 +1,25 @@
+# git_commit: a2f8f855b0d7746ae34354fbb70ef0d073f619bc
+# git_dirty: no
+# machine: Apple M2, 8589934592 bytes
+# os: macOS 26.5.2
+# compiler: Apple LLVM 21.0.0 (clang-2100.1.1.101)
+# flags: -std=c++17 -Wall -Wextra -O2 -DNDEBUG
+# utc_time: 2026-12-03T02:13:27Z
+# n: 1000
+# d: 32
+# tau: 1
+# repetitions: 30
+# batch_k: 512
+# warm_up_calls: 10
+# min_batch_ns: 10000000
+# data_seed: 20261124
+# beta0_seed: 20261125
+# replay_seed: 20261126
+# shuffle_seed: 20261127
+# reference: tape rebuilt at beta0
+# tolerance: 1e-12
+condition,allocs,peak_bytes,retained_bytes,ops
+graph,68,51136,0,11
+graph_reused,0,0,50720,11
+tape,0,0,66560,11
+tape_reused,0,0,66560,11

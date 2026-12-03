@@ -1,0 +1,37 @@
+# git_commit: a2f8f855b0d7746ae34354fbb70ef0d073f619bc
+# git_dirty: no
+# machine: Apple M2, 8589934592 bytes
+# os: macOS 26.5.2
+# compiler: Apple LLVM 21.0.0 (clang-2100.1.1.101)
+# flags: -std=c++17 -Wall -Wextra -O2 -DNDEBUG
+# utc_time: 2026-12-03T02:13:26Z
+# n: 1000
+# d: 32
+# tau: 1
+# repetitions: 30
+# batch_k: 512
+# warm_up_calls: 10
+# min_batch_ns: 10000000
+# data_seed: 20261124
+# beta0_seed: 20261125
+# replay_seed: 20261126
+# shuffle_seed: 20261127
+# reference: tape rebuilt at beta0
+# tolerance: 1e-12
+# input: data/raw/timing.csv
+# bootstrap_replicates: 10000
+# bootstrap_seed: 20261128
+# interval: 95% percentile, drops floor(0.025 * B) sorted replicates from each end
+# verdict: supported if the lower bound > 1
+# units: medians and recording costs in microseconds per call
+quantity,estimate,lower,upper,verdict
+median_graph,86.289958007812501,86.236897460937499,86.333291992187497,
+median_graph_reused,82.129922851562497,82.095458007812496,82.164469726562501,
+median_tape,78.077311523437501,78.045206054687497,78.146199218749999,
+median_tape_reused,77.1103515625,77.055379882812503,77.150227539062499,
+s_graph_reuse,1.050651881942817,1.0497509803027902,1.0513916968475139,supported
+s_tape_reuse,1.012539950101949,1.0118264994925557,1.0136759800467907,supported
+interaction,1.0376399290092511,1.0361322346461235,1.0387164990632238,supported
+s_tape_over_graph,1.0650959460999734,1.0642645455595516,1.0660648502398193,supported
+recording_cost_graph,4.1600351562500038,,,
+recording_cost_tape,0.96695996093750125,,,
