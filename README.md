@@ -126,12 +126,62 @@ $$I = \frac{S_{\text{graph reuse}}}{S_{\text{tape reuse}}} = \frac{\hat{M}_{\tex
 A 95% confidence interval for each is obtained by the percentile bootstrap. The 30 measurements of each condition are resampled with replacement, the quantity is recomputed from the new medians (every quantity, including $I$, comes from the same resample of all four conditions), and this is repeated 10,000 times, taking the 2.5th and 97.5th percentiles. A hypothesis is supported if its interval lies entirely above 1, and not supported if the interval includes or falls below 1. H1 needs both reuse speedups.
 ## Results
 
+The full run used $R = 30$ batches of $K = 512$ calls per condition, on an Apple M2 (8 GB, macOS 26.5.2) with Apple clang 21.0.0 and `-std=c++17 -Wall -Wextra -O2 -DNDEBUG`, at commit `a2f8f85`. The seeds and other settings are in the header of every file in `data/raw/` and `results/`.
+
+### Verification
+
+Every condition passed all three checks before it was timed ([Table 1](results/table1.md)). Against the closed form, each engine's gradient had a relative error of $3.0 \times 10^{-16}$ (tolerance $10^{-10}$). Against central finite differences, the closed form and every condition had an error of $1.2 \times 10^{-8}$ (tolerance $10^{-6}$). All four conditions agreed exactly with each other (error 0), and so did the gradient after every timed batch.
+
+### Timing
+
+| Condition | Median time per gradient (µs) | 95% interval |
+| --- | ---: | ---: |
+| Graph | 86.29 | [86.24, 86.33] |
+| Graph reused | 82.13 | [82.10, 82.16] |
+| Tape | 78.08 | [78.05, 78.15] |
+| Tape reused | 77.11 | [77.06, 77.15] |
+
+![Figure 1](results/figure1.png)
+
+Taking the recording cost as the rebuilt median minus the reused median, recording the graph cost 4.16 µs per call and recording the tape cost 0.97 µs per call. Most of each call is execution (the forward and backward passes), not recording (Figure 3).
+
+![Figure 3](results/figure3.png)
+
+### Hypotheses
+
+| Hypothesis | Quantity | Estimate [95% interval] | Outcome |
+| --- | --- | --- | --- |
+| H1 (reuse) | $S_{\text{graph reuse}}$ | 1.0507 [1.0498, 1.0514] | supported |
+| | $S_{\text{tape reuse}}$ | 1.0125 [1.0118, 1.0137] | |
+| **H2 (interaction, main)** | $I$ | 1.0376 [1.0361, 1.0387] | supported |
+| H3 (layout) | $S_{\text{tape/graph}}$ | 1.0651 [1.0643, 1.0661] | supported |
+
+![Figure 2](results/figure2.png)
+
+All three hypotheses are supported, since every interval lies entirely above 1 ([Table 3](results/table3.md)). Reuse made the graph about 5.1% faster and the tape about 1.3% faster, so reuse saved more time for the graph than for the tape ($I \approx 1.04$). With both reused, the tape was about 6.5% faster than the graph. However, all of these effects are small, with the largest difference between any two conditions being about 9 µs per call.
+
+### Memory and recorded operations
+
+| Condition | Allocations | Peak bytes | Retained bytes | Recorded operations |
+| --- | ---: | ---: | ---: | ---: |
+| Graph | 68 | 51136 | 0 | 11 |
+| Graph reused | 0 | 0 | 50720 | 11 |
+| Tape | 0 | 0 | 66560 | 11 |
+| Tape reused | 0 | 0 | 66560 | 11 |
+
+The rebuilt graph is the only condition that allocates during a call, with 68 allocations and 51,136 bytes per call ([Table 2](results/table2.md)). The rebuilt tape makes no allocations after its first call, because `clear()` keeps its memory between calls. All four conditions record the same 11 operations, including the 3 inputs.
 
 ## Limitations
+Some production-grade autodiff engines use a hybrid of the tape and the graph representation. For example, the Stan Math Library gives each variable a pointer to a node object allocated in a memory arena, pushes the nodes onto a stack in the order they are created, and runs the backward pass by walking that stack in reverse and calling each node's `chain()` method (Carpenter et al., 2015). This gives graph-like nodes stored in tape order, with no heap allocation per node. Furthermore, these engines are highly optimised for fast memory allocation (arenas) and vectorised operations with hand-written gradients, such as matrix products, hence this simplistic comparison is not directly applicable to real-world engines, but rather provides a clear comparison between the two alternative representations of reverse-mode autodiff.
 
+Secondly, the tests were run locally on my laptop (an Apple M2), whereas production-grade engines are often run on servers and GPUs. So the results are not directly comparable to the speeds of production-grade engines. The graph's recording cost comes mostly from its 68 heap allocations per call, and how expensive an allocation is depends on the operating system's memory allocator and the processor's caches, so on another machine the graph's recording cost, and therefore $I$, could be larger or smaller. The results also hold only at $n = 1000$ and $d = 32$, and at larger sizes the matrix-vector product would dominate each call, and recording would be a smaller share of the cost.
 
-## Extensions
+Thirdly, the bootstrap measures noise but does not remove it, and it only sees part of the noise. It resamples the 30 batches from a single process, so its intervals only capture variation within that run. Six separate runs of the same code and seeds gave $I$ between 1.005 and 1.056, a spread much wider than the reported interval [1.036, 1.039], likely because the memory layout changes between processes. The experiment was run once, so the intervals understate the true uncertainty.
 
+Finally, the experiment fixes the function we are differentiating, and does not provide all the necessary operations for a general-purpose autodiff engine. Here only 11 operations are recorded, each doing a lot of vector work, so recording is a small share of each call. A function made of many small scalar operations would record thousands of nodes, and the graph would make thousands of allocations per call, so we would expect the tape's advantage and the savings from reuse to grow, although this experiment did not test it. Reuse also only works when the sequence of operations is the same on every call, so a function with a branch that depends on $\beta$ could not be reused by either engine.
+
+## Conclusion
+For the gradient of a Bayesian logistic regression log-posterior at $n = 1000$ and $d = 32$, reusing the recording saved more time for the graph than for the tape, supporting the main hypothesis H2: reuse made the graph about 5.1% faster and the tape about 1.3% faster. Reuse gave statistically significant speedups for both representations (H1), and with both reused, the tape was about 6.5% faster than the graph (H3). These effects are small - a few microseconds per call - and the intervals only reflect variation within a single run. In memory, the rebuilt graph is the only condition that allocates during a call, while the tape holds slightly more memory between calls than the reused graph. The run is reproducible from its recorded seeds, commit and settings, but since it was run once on my MacBook at a single model size, the results may not generalise to other machines, sizes or functions. All in all, this experiment provided insights into the efficiency of different data structures for reverse-mode autodiff in terms of both speed and memory.
 
 ## Requirements and how to reproduce
 
