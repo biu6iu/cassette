@@ -6,7 +6,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-from tables import NAMES, read, source_line
+from tables import NAMES, read
 
 
 def interval_errors(rows):
@@ -18,7 +18,6 @@ def interval_errors(rows):
 
 
 def save(fig, header, path):
-    fig.text(0.01, 0.01, source_line(header), fontsize=6, wrap=True)
     fig.tight_layout(rect=(0, 0.08, 1, 1))
     fig.savefig(path, dpi=200)
     plt.close(fig)
