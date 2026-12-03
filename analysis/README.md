@@ -18,7 +18,7 @@ data/raw/memory.csv ────────────────────
 
 - `timing_csv`: reads the timing file. K, R and the minimum batch time come from its own header, not `config.h`. It refuses a wrong row count, an error above 1e-12 (NaN included) or a short batch.
 - `statistics`: `median`, `percentile_interval` (drops floor(0.025 B) sorted values from each end, no interpolation) and `supported` (lower bound above 1).
-- `bootstrap`: `estimate` gives the four medians, the three speedups and I from one set of times; `bootstrap` repeats it on B = 10,000 resamples, drawing each condition's R values independently with `rng() % R` so the results are the same on any standard library.
+- `bootstrap`: `estimate` gives the four medians, the three speedups and I from one set of times. `bootstrap` repeats it on B = 10,000 resamples, drawing each condition's R values independently with `rng() % R` so the results are the same on any standard library.
 - `analysis.cpp`: point estimates from the real data, intervals from the replicates, and the verdicts. It writes `quantity,estimate,lower,upper,verdict`, with the input header copied through and the bootstrap settings added.
 
 | quantity | definition |

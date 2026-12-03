@@ -62,7 +62,7 @@ int main(int argc, char** argv) {
     std::fprintf(out, "# bootstrap_replicates: %d\n", bootstrap_replicates);
     std::fprintf(out, "# bootstrap_seed: %llu\n", static_cast<unsigned long long>(bootstrap_seed));
     std::fprintf(out, "# interval: 95%% percentile, drops floor(0.025 * B) sorted replicates from each end\n");
-    std::fprintf(out, "# verdict: supported if the lower bound > 1; H1 needs both reuse speedups\n");
+    std::fprintf(out, "# verdict: supported if the lower bound > 1\n");
     std::fprintf(out, "# units: medians and recording costs in microseconds per call\n");
     std::fprintf(out, "quantity,estimate,lower,upper,verdict\n");
     const char* names[] = {"median_graph", "median_graph_reused", "median_tape", "median_tape_reused"};
@@ -76,6 +76,6 @@ int main(int argc, char** argv) {
     std::fprintf(out, "recording_cost_graph,%.17g,,,\n", point.median[0] - point.median[1]);
     std::fprintf(out, "recording_cost_tape,%.17g,,,\n", point.median[2] - point.median[3]);
     std::fclose(out);
-    std::printf("H1 %s, H2 %s, H3 %s; wrote %s\n", h1, supported(interaction_interval) ? "supported" : "not supported", supported(layout) ? "supported" : "not supported", argv[2]);
+    std::printf("H1 %s, H2 %s, H3 %s. Wrote %s\n", h1, supported(interaction_interval) ? "supported" : "not supported", supported(layout) ? "supported" : "not supported", argv[2]);
     return 0;
 }

@@ -29,13 +29,6 @@ def check_same_run(headers):
                 sys.exit(f"{name} and {first_name} disagree on {key}: {header[key]!r} vs {first[key]!r}")
 
 
-def source_line(header):
-    dirty = " (uncommitted changes)" if header["git_dirty"] == "yes" else ""
-    return (f"Source: {header['machine']}, {header['os']}, {header['compiler']}, flags `{header['flags']}`, "
-            f"n = {header['n']}, d = {header['d']}, R = {header['repetitions']}, "
-            f"commit {header['git_commit'][:10]}{dirty}.")
-
-
 def table_2(header, rows):
     lines = ["**Table 2.** Memory and recorded operations per gradient evaluation.", "",
              "| Condition | Allocations | Peak bytes | Retained bytes | Recorded operations |",
@@ -44,10 +37,10 @@ def table_2(header, rows):
         lines.append(f"| {NAMES[row['condition']]} | {row['allocs']} | {row['peak_bytes']} | "
                      f"{row['retained_bytes']} | {row['ops']} |")
     lines += ["",
-              "Allocations and peak bytes are for one warm call; peak bytes are the bytes requested "
+              "Allocations and peak bytes are for one warm call. Peak bytes are the bytes requested "
               "above the level before the call, excluding allocator overhead. Retained bytes are held "
               "by the recording between calls. Recorded operations include the 3 inputs (β, y and the "
-              "prior constant).", "", source_line(header)]
+              "prior constant)."]
     return "\n".join(lines) + "\n"
 
 
@@ -75,7 +68,7 @@ def table_3(header, rows):
               f"A hypothesis is supported if its 95% percentile bootstrap interval ({header['bootstrap_replicates']} "
               "replicates) lies entirely above 1. H1 needs both reuse speedups. Speedups are ratios of median "
               "times per call: above 1 means reuse is faster (H1), reuse saves more for the graph (H2) "
-              "or the tape is faster (H3).", "", source_line(header)]
+              "or the tape is faster (H3)."]
     return "\n".join(lines) + "\n"
 
 
@@ -94,8 +87,7 @@ def table_1(header, rows, timing_rows):
         lines.append(f"| every timed batch | {name.lower()} vs tape rebuilt at β₀ | {error_text(largest)} | 1e-12 | {'yes' if largest <= 1e-12 else 'no'} |")
     lines += ["",
               "Errors are relative to the largest component of the reference gradient, at β₀. The timed-batch rows "
-              "give the largest error over all R batches of each condition; the benchmark refuses timings above 1e-12.",
-              "", source_line(header)]
+              "give the largest error over all R batches of each condition. The benchmark refuses timings above 1e-12."]
     return "\n".join(lines) + "\n"
 
 

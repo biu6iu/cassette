@@ -96,7 +96,7 @@ memory: build/memory
 	mkdir -p data/raw
 	./build/memory data/raw/memory.csv
 
-# built with the same flags as the timed benchmark so it measures the same code; the Makefile is a prerequisite so a flag change rebuilds it
+# built with the same flags as the timed benchmark so it measures the same code
 build/memory: Makefile benchmark/memory/memory.cpp benchmark/metadata.cpp benchmark/metadata.h benchmark/memory/memory_use.cpp benchmark/memory/memory_use.h benchmark/memory/allocator.cpp benchmark/memory/allocator.h benchmark/timing/timing.cpp benchmark/timing/timing.h benchmark/verification.cpp benchmark/verification.h benchmark/conditions.cpp benchmark/conditions.h src/config.h tests/check.cpp tests/check.h tests/finite_difference.cpp tests/finite_difference.h src/model/data_gen.cpp src/model/data_gen.h src/model/model.cpp src/model/model.h src/model/model_tape.cpp src/model/model_tape.h src/tape.cpp src/tape.h src/model/model_graph.cpp src/model/model_graph.h src/graph.cpp src/graph.h src/linalg.cpp src/linalg.h
 	mkdir -p build
 	$(CXX) $(BENCHFLAGS) $(METAFLAGS) -Isrc -Itests -Ibenchmark -Ibenchmark/timing -Ibenchmark/memory -o $@ benchmark/memory/memory.cpp benchmark/metadata.cpp benchmark/memory/memory_use.cpp benchmark/memory/allocator.cpp benchmark/timing/timing.cpp benchmark/verification.cpp benchmark/conditions.cpp tests/check.cpp tests/finite_difference.cpp src/model/data_gen.cpp src/model/model.cpp src/model/model_tape.cpp src/tape.cpp src/model/model_graph.cpp src/graph.cpp src/linalg.cpp

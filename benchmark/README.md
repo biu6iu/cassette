@@ -20,7 +20,7 @@ The two measurement programs and the code they share. Both run the verification 
              src/: tape, graph, model, model_tape, model_graph
 ```
 
-- `conditions`: the four conditions behind one function, `run_once(c, condition, beta, grad_out)`. The reused tape and graph are recorded once by `setup_conditions`; the rebuilt ones record inside `run_once`.
+- `conditions`: the four conditions behind one function, `run_once(c, condition, beta, grad_out)`. The reused tape and graph are recorded once by `setup_conditions`. The rebuilt ones record inside `run_once`.
 - `verification`: the gate. Each condition's gradient at β₀ against the closed form (1e-10) and finite differences (1e-6), and every pair of conditions against each other (1e-12). It returns one row per check.
 - `metadata`: the `# key: value` header every raw file starts with (commit, dirty flag, machine, OS, compiler, flags, time, n, d, τ, R, K and the seeds). The Makefile passes the build-time values in as macros.
 - `timing/timing`: warm-up, timing one batch of K calls with `std::chrono::steady_clock`, choosing K (`--calibrate`), and R repetitions in a seeded random order with a gradient check after every batch.
