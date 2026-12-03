@@ -83,8 +83,8 @@ The experiment times one gradient computation under four conditions at a single,
 
 | Factor | Levels |
 |---|---|
-| Representation | Graph of objects; tape |
-| Reuse | Rebuilt on every call; recorded once and reused |
+| Representation | Graph of objects and tape |
+| Reuse | Rebuilt on every call |
 
 Both representations use the same definition of reuse. The computation is recorded once at the start. On every later call, the new input values are written, every forward value is recomputed in the stored order, every gradient is set to zero and the backward pass is run. No value from a previous call is carried over, and the time per call excludes the one-off recording.
 
@@ -123,7 +123,7 @@ $$I = \frac{S_{\text{graph reuse}}}{S_{\text{tape reuse}}} = \frac{\hat{M}_{\tex
 
 - the layout speedup with both representations reused, $S_{\text{tape/graph}} = \hat{M}_{\text{graph reuse}} / \hat{M}_{\text{tape reuse}}$ (H3).
 
-A 95% confidence interval for each is obtained by the percentile bootstrap. The 30 measurements of each condition are resampled with replacement, the quantity is recomputed from the new medians (every quantity, including $I$, comes from the same resample of all four conditions), and this is repeated 10,000 times, taking the 2.5th and 97.5th percentiles. A hypothesis is supported if its interval lies entirely above 1, and not supported if the interval includes or falls below 1; H1 needs both reuse speedups.
+A 95% confidence interval for each is obtained by the percentile bootstrap. The 30 measurements of each condition are resampled with replacement, the quantity is recomputed from the new medians (every quantity, including $I$, comes from the same resample of all four conditions), and this is repeated 10,000 times, taking the 2.5th and 97.5th percentiles. A hypothesis is supported if its interval lies entirely above 1, and not supported if the interval includes or falls below 1. H1 needs both reuse speedups.
 ## Results
 
 
