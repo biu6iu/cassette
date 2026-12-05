@@ -1,6 +1,6 @@
 # Cassette
 
-This repo contains the code for a reverse-mode automatic differentiation engine in C++, and uses it to answer one question - How much does the way a computation is recorded affect the cost of computing gradients for a statistical model?
+This repo contains the code for two reverse-mode automatic differentiation engines (one using tapes, one using computation graphs) in C++.
 
 ## Background
 Automatic differentiation \(autodiff\) is essentially a method to compute derivatives by repeatedly applying the chain rule to elementary operations, proposed by R. E. Wengert in 1964. This method avoids many problems that arise from other differentiation methods such as round-off errors in numerical differentiation and exponential expression swell in symbolic differentiation (Baydin et al, 2018). Hence, autodiff is commonly used in neural networks to compute the gradient of the loss function. 
